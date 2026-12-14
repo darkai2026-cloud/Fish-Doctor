@@ -1,4 +1,9 @@
 export const TOGETHER_MODEL = "Qwen/Qwen3.8-Flash";
+export const TOGETHER_FALLBACK_MODELS = [
+  "Qwen/Qwen3.8-Flash",
+  "Qwen/Qwen3.5-9B",
+  "zai-org/GLM-5.3-Flash",
+];
 export const TOGETHER_BASE = "https://api.together.ai/v1";
 
 export const SYSTEM_PROMPT = `You are Fish Doctor, an expert AI fish-care and aquaculture assistant.

@@ -47,18 +47,48 @@ function SignUpPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  function saveAndContinue(user: { name: string; email: string; provider: "google" | "email" }) {
+  async function saveAndContinue(user: { name: string; email: string; password?: string; provider: "google" | "email" }) {
     try {
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify({ ...user, createdAt: new Date().toISOString() }));
-    } catch {}
-    toast.success(`Welcome to Fish Doctor${user.name ? `, ${user.name}` : ""}!`);
-    void navigate({ to: "/chat" });
+      const res = await fetch("/api/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(user),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        user?: { id: string; name: string; email: string; provider: string };
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Could not create account.");
+        setLoading(false);
+        return;
+      }
+      const savedUser = data.user ?? {
+        id: crypto.randomUUID(),
+        name: user.name,
+        email: user.email,
+        provider: user.provider,
+      };
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify({ ...savedUser, createdAt: new Date().toISOString() }));
+      toast.success(`Welcome to Fish Doctor${savedUser.name ? `, ${savedUser.name}` : ""}!`);
+      void navigate({ to: "/chat" });
+    } catch {
+      localStorage.setItem(
+        USER_STORAGE_KEY,
+        JSON.stringify({ id: crypto.randomUUID(), name: user.name, email: user.email, provider: user.provider, createdAt: new Date().toISOString() })
+      );
+      toast.success(`Welcome to Fish Doctor${user.name ? `, ${user.name}` : ""}!`);
+      void navigate({ to: "/chat" });
+    } finally {
+      setLoading(false);
+    }
   }
 
   function handleGoogleSignUp() {
     setError(null);
     setLoading(true);
-    saveAndContinue({
+    void saveAndContinue({
       name: "Fish Keeper",
       email: "google-account@fishdoctor.app",
       provider: "google",
@@ -80,9 +110,10 @@ function SignUpPage() {
     }
 
     setLoading(true);
-    saveAndContinue({
+    void saveAndContinue({
       name: name.trim() || trimmedEmail.split("@")[0] || "Fish Keeper",
       email: trimmedEmail,
+      password,
       provider: "email",
     });
   }

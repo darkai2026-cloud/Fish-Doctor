@@ -74,6 +74,45 @@ function saveConversations(convos: Conversation[]) {
   } catch {}
 }
 
+function getClientUserId(): string {
+  try {
+    const rawUser = localStorage.getItem("fish-doctor-user");
+    if (rawUser) {
+      const parsed = JSON.parse(rawUser) as { id?: string };
+      if (parsed.id) return parsed.id;
+    }
+    let clientId = localStorage.getItem("fish-doctor-client-id");
+    if (!clientId) {
+      clientId = crypto.randomUUID();
+      localStorage.setItem("fish-doctor-client-id", clientId);
+    }
+    return clientId;
+  } catch {
+    return "guest";
+  }
+}
+
+async function syncConversationToDb(convo: Conversation) {
+  try {
+    await fetch("/api/conversations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: convo.id,
+        userId: getClientUserId(),
+        title: convo.title,
+        createdAt: convo.createdAt.toISOString(),
+        messages: convo.messages.map(m => ({
+          role: m.role,
+          text: m.text,
+          mediaKind: m.video ? "video" : m.image ? "image" : undefined,
+          ts: m.ts.toISOString(),
+        })),
+      }),
+    });
+  } catch { /* non-blocking background sync */ }
+}
+
 function newConvo(): Conversation {
   return { id: crypto.randomUUID(), title: "New conversation", messages: [], createdAt: new Date() };
 }
@@ -144,6 +183,35 @@ function ChatPage() {
 
   useEffect(() => { saveConversations(conversations); }, [conversations]);
 
+  // Hydrate saved conversations from Render Postgres on mount
+  useEffect(() => {
+    let cancelled = false;
+    const userId = getClientUserId();
+    fetch(`/api/conversations?userId=${encodeURIComponent(userId)}`)
+      .then(r => r.json() as Promise<{
+        persisted?: boolean;
+        conversations?: Array<{
+          id: string;
+          title: string;
+          createdAt: string;
+          messages: Array<{ id: number; role: Role; text: string; ts: string }>;
+        }>;
+      }>)
+      .then(data => {
+        if (cancelled || !data.persisted || !data.conversations?.length) return;
+        const remote: Conversation[] = data.conversations.map(c => ({
+          id: c.id,
+          title: c.title,
+          createdAt: new Date(c.createdAt),
+          messages: c.messages.map(m => ({ ...m, ts: new Date(m.ts) })),
+        }));
+        setConversations(remote);
+        setActiveId(prev => (remote.some(c => c.id === prev) ? prev : remote[0]!.id));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [active.messages, streaming]);
@@ -170,6 +238,7 @@ function ChatPage() {
   }, []);
 
   function deleteConvo(id: string) {
+    void fetch(`/api/conversations?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
     setConversations(prev => {
       const next = prev.filter(c => c.id !== id);
       if (next.length === 0) {
@@ -278,21 +347,26 @@ function ChatPage() {
         }
       }
 
+      const finalReply = accumulated || "Sorry, I didn't get a response. Please try again.";
       if (!accumulated) {
         setConversations(prev => prev.map(c => {
           if (c.id !== activeId) return c;
           return {
             ...c,
             messages: c.messages.map(m =>
-              m.id === aiId ? { ...m, text: "Sorry, I didn't get a response. Please try again." } : m
+              m.id === aiId ? { ...m, text: finalReply } : m
             ),
           };
         }));
       }
+      void syncConversationToDb({
+        ...active,
+        title: titleFromMessages(currentMessages),
+        messages: [...currentMessages, { ...aiMsg, text: finalReply }],
+      });
     } catch (err) {
       console.error("Chat error:", err);
-      const msg = err instanceof Error ? err.message : "Unknown error";
-      setApiError(`Couldn't reach the AI: ${msg}. Check your connection and try again.`);
+      setApiError("Fish Doctor had a temporary connection hiccup. Please try sending again.");
       // Remove the empty AI placeholder
       setConversations(prev => prev.map(c => {
         if (c.id !== activeId) return c;

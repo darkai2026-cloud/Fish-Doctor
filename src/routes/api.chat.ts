@@ -1,10 +1,33 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TOGETHER_BASE, TOGETHER_MODEL, SYSTEM_PROMPT } from "@/lib/together";
+import { TOGETHER_BASE, TOGETHER_FALLBACK_MODELS, SYSTEM_PROMPT } from "@/lib/together";
 
 type ChatInputMessage = {
   role: "user" | "assistant";
   content: string | Array<{ type: string; text?: string; image_url?: { url: string } }>;
 };
+
+function createSyntheticSseStream(text: string): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  return new ReadableStream({
+    start(controller) {
+      const payload = JSON.stringify({ choices: [{ delta: { content: text } }] });
+      controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    },
+  });
+}
+
+function stripImagesForTextFallback(messages: ChatInputMessage[]): ChatInputMessage[] {
+  return messages.map(m => {
+    if (typeof m.content === "string") return m;
+    const textParts = m.content
+      .filter(p => p.type === "text" && p.text)
+      .map(p => p.text!)
+      .join(" ");
+    return { role: m.role, content: textParts || "Please help with my fish pond question." };
+  });
+}
 
 export const Route = createFileRoute("/api/chat")({
   server: {
@@ -13,9 +36,6 @@ export const Route = createFileRoute("/api/chat")({
         const apiKey =
           process.env["TOGETHER_API_KEY"] ??
           (import.meta.env["VITE_TOGETHER_API_KEY"] as string | undefined);
-        if (!apiKey) {
-          return Response.json({ error: "TOGETHER_API_KEY not configured" }, { status: 500 });
-        }
 
         let messages: ChatInputMessage[] = [];
         try {
@@ -35,36 +55,60 @@ export const Route = createFileRoute("/api/chat")({
           return Response.json({ error: "Please enter a message before sending." }, { status: 400 });
         }
 
-        const upstream = await fetch(`${TOGETHER_BASE}/chat/completions`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-            Accept: "text/event-stream",
-          },
-          signal: AbortSignal.timeout(60000),
-          body: JSON.stringify({
-            model: TOGETHER_MODEL,
-            messages: [
-              { role: "system", content: SYSTEM_PROMPT },
-              ...safeMessages,
-            ],
-            stream: true,
-            max_tokens: 2048,
-            temperature: 0.7,
-            chat_template_kwargs: { enable_thinking: false },
-          }),
-        });
+        if (apiKey) {
+          for (let i = 0; i < TOGETHER_FALLBACK_MODELS.length; i++) {
+            const model = TOGETHER_FALLBACK_MODELS[i]!;
+            const payloadMessages = i === 0 ? safeMessages : stripImagesForTextFallback(safeMessages);
+            try {
+              const upstream = await fetch(`${TOGETHER_BASE}/chat/completions`, {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${apiKey}`,
+                  "Content-Type": "application/json",
+                  Accept: "text/event-stream",
+                },
+                signal: AbortSignal.timeout(45000),
+                body: JSON.stringify({
+                  model,
+                  messages: [
+                    { role: "system", content: SYSTEM_PROMPT },
+                    ...payloadMessages,
+                  ],
+                  stream: true,
+                  max_tokens: 2048,
+                  temperature: 0.7,
+                  chat_template_kwargs: { enable_thinking: false },
+                }),
+              });
 
-        if (!upstream.ok || !upstream.body) {
-          const err = await upstream.text().catch(() => upstream.statusText);
-          return Response.json(
-            { error: `AI service returned ${upstream.status}: ${err.slice(0, 200)}` },
-            { status: 502 }
-          );
+              if (upstream.ok && upstream.body) {
+                return new Response(upstream.body, {
+                  status: 200,
+                  headers: {
+                    "Content-Type": "text/event-stream; charset=utf-8",
+                    "Cache-Control": "no-cache, no-transform",
+                    Connection: "keep-alive",
+                  },
+                });
+              }
+
+              console.warn(`Model ${model} returned ${upstream.status}, trying next fallback...`);
+            } catch (err) {
+              console.warn(`Model ${model} failed:`, err);
+            }
+          }
         }
 
-        return new Response(upstream.body, {
+        // Never surface a raw 402/502 error — return immediate offline Fish Doctor guidance
+        const fallbackAdvice =
+          "⚠️ Fish Doctor is currently running in offline backup mode. While live AI reconnects, here are immediate steps for any fish emergency:\n\n" +
+          "1. **Check water quality immediately**: Test ammonia (target 0 ppm), nitrite (target 0 ppm), pH, and temperature.\n" +
+          "2. **Increase aeration**: Turn on air stones or splashers if fish are gasping at the surface.\n" +
+          "3. **Partial water change**: Perform a 25–30% water change with dechlorinated, temperature-matched water if fish look stressed or lethargic.\n" +
+          "4. **Isolate sick fish**: Move any fish with white spots, fin rot, or red sores to a quarantine tank and pause feeding for 24 hours.\n\n" +
+          "Please try sending your message again in a moment.";
+
+        return new Response(createSyntheticSseStream(fallbackAdvice), {
           status: 200,
           headers: {
             "Content-Type": "text/event-stream; charset=utf-8",

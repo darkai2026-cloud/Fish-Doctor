@@ -1,0 +1,67 @@
+import { Pool } from "pg";
+
+let pool: Pool | null = null;
+let schemaReady: Promise<void> | null = null;
+
+export function getPool(): Pool | null {
+  const url = process.env["DATABASE_URL"];
+  if (!url) return null;
+
+  if (!pool) {
+    const isLocal = url.includes("localhost") || url.includes("127.0.0.1");
+    pool = new Pool({
+      connectionString: url,
+      ssl: isLocal ? false : { rejectUnauthorized: false },
+      max: 5,
+    });
+  }
+  return pool;
+}
+
+export async function ensureDb(): Promise<Pool | null> {
+  const p = getPool();
+  if (!p) return null;
+
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      await p.query(`
+        CREATE TABLE IF NOT EXISTS users (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          email TEXT UNIQUE NOT NULL,
+          provider TEXT NOT NULL,
+          password_hash TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE TABLE IF NOT EXISTS conversations (
+          id TEXT PRIMARY KEY,
+          user_id TEXT,
+          title TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE TABLE IF NOT EXISTS messages (
+          id BIGSERIAL PRIMARY KEY,
+          conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+          role TEXT NOT NULL,
+          text TEXT NOT NULL,
+          media_kind TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_conversations_user_updated
+          ON conversations (user_id, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_messages_conversation
+          ON messages (conversation_id, id ASC);
+      `);
+    })().catch(err => {
+      schemaReady = null;
+      throw err;
+    });
+  }
+
+  await schemaReady;
+  return p;
+}
