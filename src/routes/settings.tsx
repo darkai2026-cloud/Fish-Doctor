@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  Camera, Home, LogOut, MessageCircle, Settings, ShoppingBag, Store, User, X,
+  Camera, Home, LogOut, MessageCircle, Plus, Settings, ShoppingBag, Store, Trash2, User, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/media-utils";
@@ -12,6 +12,7 @@ import {
   saveFarmProfile,
   type AuthUser,
   type FarmProfile,
+  type FishStockEntry,
 } from "@/lib/farm-profile";
 
 export const Route = createFileRoute("/settings")({
@@ -40,8 +41,7 @@ function SettingsPage() {
   const [farmName, setFarmName] = useState("");
   const [pondImage, setPondImage] = useState<string | undefined>(undefined);
   const [pondCount, setPondCount] = useState("");
-  const [fishCount, setFishCount] = useState("");
-  const [fishNames, setFishNames] = useState("");
+  const [fishStock, setFishStock] = useState<FishStockEntry[]>([{ species: "", count: "" }]);
   const [restockedAt, setRestockedAt] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -58,11 +58,26 @@ function SettingsPage() {
       setFarmName(local.farmName ?? "");
       setPondImage(local.pondImage);
       setPondCount(local.pondCount ?? "");
-      setFishCount(local.fishCount ?? "");
-      setFishNames(local.fishNames ?? "");
+      if (local.fishStock && local.fishStock.length > 0) {
+        setFishStock(local.fishStock);
+      } else if (local.fishNames || local.fishCount) {
+        setFishStock([{ species: local.fishNames ?? "", count: local.fishCount ?? "" }]);
+      }
       setRestockedAt(local.restockedAt ?? "");
     }
   }, [navigate]);
+
+  function updateFishRow(index: number, field: keyof FishStockEntry, value: string) {
+    setFishStock(prev => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
+  }
+
+  function addFishRow() {
+    setFishStock(prev => [...prev, { species: "", count: "" }]);
+  }
+
+  function removeFishRow(index: number) {
+    setFishStock(prev => (prev.length <= 1 ? [{ species: "", count: "" }] : prev.filter((_, i) => i !== index)));
+  }
 
   async function handlePhotoPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -80,12 +95,21 @@ function SettingsPage() {
     e.preventDefault();
     if (!user) return;
     setSaving(true);
+    const cleanStock = fishStock
+      .map(f => ({ species: f.species.trim(), count: f.count.trim() }))
+      .filter(f => f.species || f.count);
+    const totalFish = cleanStock.reduce((sum, f) => sum + (Number(f.count) || 0), 0);
+    const summaryNames = cleanStock
+      .map(f => (f.count ? `${f.species || "Fish"} (${f.count})` : f.species))
+      .join(", ");
+
     const profile: FarmProfile = {
       farmName: farmName.trim(),
       pondImage,
       pondCount: pondCount.trim() || undefined,
-      fishCount: fishCount.trim() || undefined,
-      fishNames: fishNames.trim() || undefined,
+      fishCount: totalFish > 0 ? String(totalFish) : undefined,
+      fishNames: summaryNames || undefined,
+      fishStock: cleanStock.length > 0 ? cleanStock : undefined,
       restockedAt: restockedAt || undefined,
       onboarded: true,
     };
@@ -198,46 +222,62 @@ function SettingsPage() {
                 />
               </div>
               <div>
-                <label htmlFor="settings-fish" className="mb-1 block text-xs font-medium text-muted-foreground">
-                  Fish count
+                <label htmlFor="settings-restock" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Last restocked
                 </label>
                 <input
-                  id="settings-fish"
-                  type="number"
-                  min="0"
-                  value={fishCount}
-                  onChange={e => setFishCount(e.target.value)}
-                  placeholder="0"
-                  className="w-full rounded-2xl border border-body/15 bg-card px-4 py-3 text-sm text-primary outline-none focus:border-primary"
+                  id="settings-restock"
+                  type="date"
+                  value={restockedAt}
+                  onChange={e => setRestockedAt(e.target.value)}
+                  className="w-full rounded-2xl border border-body/15 bg-card px-3 py-3 text-sm text-primary outline-none focus:border-primary"
                 />
               </div>
             </div>
 
-            <div>
-              <label htmlFor="settings-species" className="mb-1 block text-xs font-medium text-muted-foreground">
-                Fish species / names
-              </label>
-              <input
-                id="settings-species"
-                type="text"
-                value={fishNames}
-                onChange={e => setFishNames(e.target.value)}
-                placeholder="Tilapia, Catfish"
-                className="w-full rounded-2xl border border-body/15 bg-card px-4 py-3 text-sm text-primary outline-none focus:border-primary"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="settings-restock" className="mb-1 block text-xs font-medium text-muted-foreground">
-                Last restocked
-              </label>
-              <input
-                id="settings-restock"
-                type="date"
-                value={restockedAt}
-                onChange={e => setRestockedAt(e.target.value)}
-                className="w-full rounded-2xl border border-body/15 bg-card px-4 py-3 text-sm text-primary outline-none focus:border-primary"
-              />
+            <div className="rounded-3xl border border-body/15 bg-card p-3.5 shadow-soft">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">Fish types &amp; numbers</span>
+                <button
+                  type="button"
+                  onClick={addFishRow}
+                  className="flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/15"
+                >
+                  <Plus className="size-3" />
+                  Add fish type
+                </button>
+              </div>
+              <div className="space-y-2">
+                {fishStock.map((row, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={row.species}
+                      onChange={e => updateFishRow(idx, "species", e.target.value)}
+                      placeholder="Fish type"
+                      className="min-w-0 flex-1 rounded-2xl border border-body/15 bg-background px-3 py-2.5 text-sm text-primary outline-none focus:border-primary"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      value={row.count}
+                      onChange={e => updateFishRow(idx, "count", e.target.value)}
+                      placeholder="Qty"
+                      className="w-22 rounded-2xl border border-body/15 bg-background px-3 py-2.5 text-sm text-primary outline-none focus:border-primary"
+                    />
+                    {fishStock.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeFishRow(idx)}
+                        aria-label="Remove fish type"
+                        className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-urgent/10 hover:text-urgent"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
 
             <button

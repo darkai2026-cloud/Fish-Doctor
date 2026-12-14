@@ -6,12 +6,18 @@ export interface AuthUser {
   createdAt?: string;
 }
 
+export interface FishStockEntry {
+  species: string;
+  count: string;
+}
+
 export interface FarmProfile {
   farmName: string;
   pondImage?: string;
   pondCount?: string;
   fishCount?: string;
   fishNames?: string;
+  fishStock?: FishStockEntry[];
   restockedAt?: string;
   onboarded: boolean;
 }

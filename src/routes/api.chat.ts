@@ -12,8 +12,16 @@ function buildSystemPrompt(farm?: FarmProfile | null): string {
   const details: string[] = [];
   if (farm.farmName) details.push(`Farm name: ${farm.farmName}`);
   if (farm.pondCount) details.push(`Number of ponds: ${farm.pondCount}`);
-  if (farm.fishCount) details.push(`Total fish: ${farm.fishCount}`);
-  if (farm.fishNames) details.push(`Fish species/names: ${farm.fishNames}`);
+  if (farm.fishStock && farm.fishStock.length > 0) {
+    const breakdown = farm.fishStock
+      .filter(f => f.species.trim() || f.count.trim())
+      .map(f => (f.count.trim() ? `${f.species.trim() || "Fish"}: ${f.count.trim()}` : f.species.trim()))
+      .join(", ");
+    if (breakdown) details.push(`Fish stock: ${breakdown}`);
+  } else {
+    if (farm.fishCount) details.push(`Total fish: ${farm.fishCount}`);
+    if (farm.fishNames) details.push(`Fish species/names: ${farm.fishNames}`);
+  }
   if (farm.restockedAt) details.push(`Last restocked: ${farm.restockedAt}`);
   if (details.length === 0) return SYSTEM_PROMPT;
   return `${SYSTEM_PROMPT}\n\nUSER'S FARM PROFILE (tailor your advice to this setup):\n- ${details.join("\n- ")}`;
