@@ -5,7 +5,7 @@ import {
   ChevronDown, Image as ImageIcon, X,
   PanelLeftOpen, PanelLeftClose, AlertCircle, ArrowLeft,
 } from "lucide-react";
-import { streamChat } from "@/lib/chat-api.server";
+import { chatComplete } from "@/lib/chat-api.server";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -115,7 +115,6 @@ function ChatPage() {
   const inputRef   = useRef<HTMLTextAreaElement>(null);
   const fileRef    = useRef<HTMLInputElement>(null);
   const nextId     = useRef(1000);
-  const abortRef   = useRef<AbortController | null>(null);
 
   const active = conversations.find(c => c.id === activeId) ?? conversations[0]!;
 
@@ -136,7 +135,6 @@ function ChatPage() {
   }
 
   const startNew = useCallback(() => {
-    abortRef.current?.abort();
     const c = newConvo();
     setConversations(prev => [c, ...prev]);
     setActiveId(c.id);
@@ -148,7 +146,6 @@ function ChatPage() {
   }, []);
 
   function deleteConvo(id: string) {
-    if (id === activeId) abortRef.current?.abort();
     setConversations(prev => {
       const next = prev.filter(c => c.id !== id);
       if (next.length === 0) {
@@ -162,7 +159,6 @@ function ChatPage() {
   }
 
   function switchTo(id: string) {
-    abortRef.current?.abort();
     setActiveId(id);
     setSidebarOpen(false);
     setApiError(null);
@@ -205,71 +201,20 @@ function ChatPage() {
     ));
     setStreaming(true);
 
-    const abort = new AbortController();
-    abortRef.current = abort;
-
     try {
       const apiMessages = buildApiMessages([...currentMessages]);
-      const response = await streamChat({ data: { messages: apiMessages } });
+      const text = await chatComplete({ data: { messages: apiMessages } });
 
-      if (!response.ok) {
-        throw new Error(`AI returned ${response.status}`);
-      }
-
-      const reader = response.body!.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let fullText = "";
-
-      while (true) {
-        if (abort.signal.aborted) break;
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          const data = line.slice(6).trim();
-          if (data === "[DONE]") break;
-          try {
-            const chunk = JSON.parse(data) as {
-              choices: Array<{ delta: { content?: string } }>;
-            };
-            const token = chunk.choices[0]?.delta?.content ?? "";
-            if (token) {
-              fullText += token;
-              const captured = fullText;
-              setConversations(prev => prev.map(c => {
-                if (c.id !== activeId) return c;
-                return {
-                  ...c,
-                  messages: c.messages.map(m =>
-                    m.id === aiId ? { ...m, text: captured } : m
-                  ),
-                };
-              }));
-            }
-          } catch { /* skip malformed chunk */ }
-        }
-      }
-
-      // If nothing came back, set a fallback
-      if (!fullText) {
-        setConversations(prev => prev.map(c => {
-          if (c.id !== activeId) return c;
-          return {
-            ...c,
-            messages: c.messages.map(m =>
-              m.id === aiId ? { ...m, text: "Sorry, I didn't get a response. Please try again." } : m
-            ),
-          };
-        }));
-      }
+      setConversations(prev => prev.map(c => {
+        if (c.id !== activeId) return c;
+        return {
+          ...c,
+          messages: c.messages.map(m =>
+            m.id === aiId ? { ...m, text } : m
+          ),
+        };
+      }));
     } catch (err) {
-      if (abort.signal.aborted) return;
       console.error("Chat error:", err);
       const msg = err instanceof Error ? err.message : "Unknown error";
       setApiError(`Couldn't reach the AI: ${msg}. Check your connection and try again.`);
