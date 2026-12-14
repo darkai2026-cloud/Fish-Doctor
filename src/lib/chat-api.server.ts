@@ -28,11 +28,18 @@ export const chatComplete = createServerFn({ method: "POST" })
     const apiKey = process.env["TOGETHER_API_KEY"] ?? (import.meta.env["VITE_TOGETHER_API_KEY"] as string | undefined);
     if (!apiKey) throw new Error("TOGETHER_API_KEY not configured");
 
+    // Sanitize: drop any messages with empty or whitespace-only content
+    const safeMessages = data.messages.filter(m => {
+      if (typeof m.content === "string") return m.content.trim().length > 0;
+      if (Array.isArray(m.content)) return m.content.length > 0;
+      return false;
+    });
+
     const body = JSON.stringify({
       model: TOGETHER_MODEL,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
-        ...data.messages,
+        ...safeMessages,
       ],
       stream: true,
       max_tokens: 1024,
@@ -52,7 +59,7 @@ export const chatComplete = createServerFn({ method: "POST" })
     if (!upstream.ok) {
       const err = await upstream.text();
       console.error("Together AI error:", upstream.status, err);
-      throw new Error(`AI service returned ${upstream.status}`);
+      throw new Error(`AI service returned ${upstream.status}: ${err.slice(0, 200)}`);
     }
 
     // Read SSE stream on the server, accumulate tokens, return full text

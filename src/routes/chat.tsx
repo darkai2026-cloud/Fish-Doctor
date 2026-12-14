@@ -78,19 +78,22 @@ function titleFromMessages(msgs: ChatMessage[]): string {
 
 // ── build Together-compatible message history ──────────────────────────────────
 function buildApiMessages(messages: ChatMessage[]) {
-  return messages.map(m => {
-    const role = m.role === "ai" ? "assistant" as const : "user" as const;
-    if (m.image) {
-      return {
-        role,
-        content: [
-          ...(m.text && m.text !== "(image)" ? [{ type: "text" as const, text: m.text }] : []),
-          { type: "image_url" as const, image_url: { url: m.image } },
-        ],
-      };
-    }
-    return { role, content: m.text };
-  });
+  return messages
+    .filter(m => m.text !== "(image)" || m.image) // skip bare "(image)" with no image
+    .filter(m => m.text.trim() || m.image)         // skip empty messages
+    .map(m => {
+      const role = m.role === "ai" ? "assistant" as const : "user" as const;
+      if (m.image) {
+        return {
+          role,
+          content: [
+            ...(m.text && m.text !== "(image)" ? [{ type: "text" as const, text: m.text }] : []),
+            { type: "image_url" as const, image_url: { url: m.image } },
+          ],
+        };
+      }
+      return { role, content: m.text };
+    });
 }
 
 // ── component ──────────────────────────────────────────────────────────────────
