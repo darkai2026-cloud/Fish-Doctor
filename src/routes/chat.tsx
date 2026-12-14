@@ -4,8 +4,8 @@ import {
   Send, Fish, Plus, Trash2,
   ChevronDown, Image as ImageIcon, X,
   PanelLeftOpen, PanelLeftClose, AlertCircle, ArrowLeft,
+  Copy, Check, ThumbsUp, ThumbsDown, Share,
 } from "lucide-react";
-import { chatComplete } from "@/lib/chat-api.server";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -204,17 +204,67 @@ function ChatPage() {
 
     try {
       const apiMessages = buildApiMessages(currentMessages);
-      const text = await chatComplete({ data: { messages: apiMessages } });
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: apiMessages }),
+        signal: AbortSignal.timeout(60000),
+      });
 
-      setConversations(prev => prev.map(c => {
-        if (c.id !== activeId) return c;
-        return {
-          ...c,
-          messages: c.messages.map(m =>
-            m.id === aiId ? { ...m, text } : m
-          ),
-        };
-      }));
+      if (!res.ok || !res.body) {
+        const err = await res.json().catch(() => ({ error: res.statusText })) as { error?: string };
+        throw new Error(err.error ?? `Server error ${res.status}`);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let accumulated = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        let added = "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const payload = line.slice(6).trim();
+          if (payload === "[DONE]") break;
+          try {
+            const chunk = JSON.parse(payload) as {
+              choices?: Array<{ delta?: { content?: string } }>;
+            };
+            added += chunk.choices?.[0]?.delta?.content ?? "";
+          } catch { /* skip malformed */ }
+        }
+        if (added) {
+          accumulated += added;
+          const snapshot = accumulated;
+          setConversations(prev => prev.map(c => {
+            if (c.id !== activeId) return c;
+            return {
+              ...c,
+              messages: c.messages.map(m =>
+                m.id === aiId ? { ...m, text: snapshot } : m
+              ),
+            };
+          }));
+        }
+      }
+
+      if (!accumulated) {
+        setConversations(prev => prev.map(c => {
+          if (c.id !== activeId) return c;
+          return {
+            ...c,
+            messages: c.messages.map(m =>
+              m.id === aiId ? { ...m, text: "Sorry, I didn't get a response. Please try again." } : m
+            ),
+          };
+        }));
+      }
     } catch (err) {
       console.error("Chat error:", err);
       const msg = err instanceof Error ? err.message : "Unknown error";
@@ -353,16 +403,13 @@ function ChatPage() {
           )}
 
           {/* messages */}
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-5">
             {active.messages.map(msg => (
               <MessageBubble key={msg.id} message={msg} />
             ))}
             {streaming && active.messages[active.messages.length - 1]?.role !== "ai" && (
-              <div className="flex items-end gap-2">
-                <AiAvatar />
-                <div className="rounded-3xl rounded-bl-md bg-card px-4 py-3 shadow-soft">
-                  <TypingDots />
-                </div>
+              <div className="py-1">
+                <TypingDots />
               </div>
             )}
           </div>
@@ -420,36 +467,89 @@ function ChatPage() {
 }
 
 // ── sub-components ─────────────────────────────────────────────────────────────
-function AiAvatar() {
-  return (
-    <span className="mb-1 grid size-7 shrink-0 place-items-center rounded-full bg-mind/20 text-mind">
-      <Fish className="size-3.5" />
-    </span>
+function renderInlineBold(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) =>
+    part.startsWith("**") && part.endsWith("**")
+      ? <strong key={idx} className="font-semibold">{part.slice(2, -2)}</strong>
+      : part
   );
 }
 
 function MessageBubble({ message }: { message: ChatMessage }) {
   const isAi = message.role === "ai";
   const isEmpty = isAi && !message.text;
-  return (
-    <div className={`flex items-end gap-2 ${isAi ? "" : "flex-row-reverse"}`}>
-      {isAi && <AiAvatar />}
-      <div className={`max-w-[78%] rounded-3xl px-4 py-2.5 shadow-soft ${isAi ? "rounded-bl-md bg-card text-primary" : "rounded-br-md bg-primary text-primary-foreground"}`}>
-        {message.image && (
-          <img src={message.image} alt="Uploaded" className="mb-2 max-h-48 w-full rounded-2xl object-cover" />
-        )}
-        {isEmpty
-          ? <TypingDots />
-          : message.text !== "(image)" && message.text.split("\n").map((line, i) => (
-              <p key={i} className={`text-sm leading-relaxed${i > 0 ? " mt-1" : ""}`}>{line}</p>
-            ))
-        }
-        {!isEmpty && (
-          <p className={`mt-1 text-[10px] ${isAi ? "text-muted-foreground" : "text-primary-foreground/60"}`}>
-            {message.ts.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-          </p>
-        )}
+  const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
+
+  function handleCopy() {
+    void navigator.clipboard?.writeText(message.text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  }
+
+  function handleShare() {
+    if (navigator.share) {
+      void navigator.share({ text: message.text }).catch(() => {});
+    } else {
+      handleCopy();
+    }
+  }
+
+  if (!isAi) {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[78%] rounded-[22px] bg-primary px-4 py-2.5 text-primary-foreground shadow-soft">
+          {message.image && (
+            <img src={message.image} alt="Uploaded" className="mb-2 max-h-48 w-full rounded-2xl object-cover" />
+          )}
+          {message.text !== "(image)" && message.text.split("\n").map((line, i) => (
+            <p key={i} className={`text-[15px] leading-relaxed${i > 0 ? " mt-1" : ""}`}>{line}</p>
+          ))}
+        </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="w-full">
+      {isEmpty ? (
+        <div className="py-1">
+          <TypingDots />
+        </div>
+      ) : (
+        <>
+          <div className="text-[15px] leading-relaxed text-primary">
+            {message.text.split("\n").map((line, i) => (
+              line.trim() === ""
+                ? <div key={i} className="h-2.5" />
+                : <p key={i} className={i > 0 ? "mt-1" : ""}>{renderInlineBold(line)}</p>
+            ))}
+          </div>
+          <div className="mt-2.5 flex items-center gap-3.5 text-muted-foreground">
+            <button onClick={handleCopy} aria-label="Copy response" className="transition-colors hover:text-primary">
+              {copied ? <Check className="size-4 text-mind" /> : <Copy className="size-4" />}
+            </button>
+            <button
+              onClick={() => setFeedback(f => f === "up" ? null : "up")}
+              aria-label="Good response"
+              className={`transition-colors hover:text-primary ${feedback === "up" ? "text-primary" : ""}`}
+            >
+              <ThumbsUp className="size-4" />
+            </button>
+            <button
+              onClick={() => setFeedback(f => f === "down" ? null : "down")}
+              aria-label="Bad response"
+              className={`transition-colors hover:text-primary ${feedback === "down" ? "text-primary" : ""}`}
+            >
+              <ThumbsDown className="size-4" />
+            </button>
+            <button onClick={handleShare} aria-label="Share response" className="transition-colors hover:text-primary">
+              <Share className="size-4" />
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

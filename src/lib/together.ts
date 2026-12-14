@@ -1,4 +1,4 @@
-export const TOGETHER_MODEL = "Prism-ML/Ternary-Bonsai-27B";
+export const TOGETHER_MODEL = "Qwen/Qwen3.8-Flash";
 export const TOGETHER_BASE = "https://api.together.ai/v1";
 
 export const SYSTEM_PROMPT = `You are a knowledgeable fish-care and pond management assistant for limehealth, a Ghanaian aquaculture app. 
