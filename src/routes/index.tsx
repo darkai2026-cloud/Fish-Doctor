@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Headset, MessageCircle, ShoppingBag, Store, Bell, Clock, Home, Settings, Fish, TrendingUp, Droplets, Utensils, BookOpen, ClipboardList, Sun, Moon, CloudRain, Sunset, MapPin, RefreshCw, Check, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import avatar from "@/assets/avatar.jpg.asset.json";
+import avatar from "@/assets/avatar.jpg";
 import morningScene from "@/assets/pond-morning.webp.asset.json";
 import afternoonScene from "@/assets/pond-afternoon.webp.asset.json";
 import sunsetScene from "@/assets/pond-sunset.webp.asset.json";
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "limehealth — Fish Care" }, { name: "description", content: "Your fish-care summary, local weather and feeding reminders." }, { property: "og:title", content: "limehealth — Fish Care" }, { property: "og:description", content: "Weather-aware guidance for healthier fish." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Index,
 });
-const nav = [{ label: "Summary", Icon: Home, active: true }, { label: "AI Chat", Icon: MessageCircle }, { label: "Shop", Icon: ShoppingBag }, { label: "Sell", Icon: Store }, { label: "Settings", Icon: Settings }];
+const nav = [{ label: "Summary", Icon: Home, to: "/" }, { label: "AI Chat", Icon: MessageCircle, to: "/chat" }, { label: "Shop", Icon: ShoppingBag, to: "/" }, { label: "Sell", Icon: Store, to: "/" }, { label: "Settings", Icon: Settings, to: "/" }];
 const actions = [
   { label: "Fish Doctor", Icon: Fish, color: "bg-mind/15 text-mind" },
   { label: "Market Price", Icon: TrendingUp, color: "bg-warn/15 text-warn" },
@@ -97,7 +97,7 @@ function Index() {
       <div className="mx-auto min-h-dvh max-w-[420px] bg-linear-to-b from-surface to-background">
         <main className="px-4 pt-5 pb-[calc(90px+env(safe-area-inset-bottom))]">
           <header className="flex items-center justify-between">
-            <div className="flex items-center gap-3"><img src={avatar.url} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="font-display text-[22px] font-bold tracking-tight text-primary">lime<span className="font-medium">health</span></span></div>
+            <div className="flex items-center gap-3"><img src={avatar} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="font-display text-[22px] font-bold tracking-tight text-primary">lime<span className="font-medium">health</span></span></div>
             <div className="flex gap-2"><button aria-label="Customer service" className="grid size-9 place-items-center rounded-full bg-card/70"><Headset className="size-5" /></button><button aria-label="Notifications" className="grid size-9 place-items-center rounded-full bg-card/70"><Bell className="size-5" /></button></div>
           </header>
           <p className="mt-6 text-center text-sm font-medium">Good {period === "sunset" ? "evening" : period} {period === "night" ? "🌙" : "☀️"}</p>
@@ -132,15 +132,15 @@ function Index() {
             <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{rainAlert ? "Clear drainage and check water quality after rain." : "Check appetite and water quality before feeding."}</p>
           </section>
 
-          <section aria-label="Free trial upgrade" className="mt-3 rounded-3xl border border-trial-border bg-trial-surface p-4 shadow-soft">
+          <section aria-label="Free trial upgrade" className="mt-3 rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
             <div className="flex items-center gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-trial-icon-bg text-trial-icon"><Clock className="size-5" /></span>
+              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-mind/15 text-mind"><Clock className="size-5" /></span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <h2 className="font-display text-[15px] font-bold leading-tight text-trial-ink">{trialTitle}</h2>
-                  <span className="rounded-full bg-trial-badge px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-trial-badge-ink">{trialBadge}</span>
+                  <h2 className="font-display text-[15px] font-bold leading-tight text-primary">{trialTitle}</h2>
+                  <span className="rounded-full bg-body/10 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-body">{trialBadge}</span>
                 </div>
-                <p className="mt-1 text-[11px] leading-snug text-trial-muted">{trialSubtext}</p>
+                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{trialSubtext}</p>
               </div>
               <button onClick={() => toast("Checkout isn’t connected yet — upgrade will be available soon.")} className="shrink-0 rounded-full bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground transition-transform hover:scale-[1.03] active:scale-95">Upgrade {UPGRADE_PRICE}</button>
             </div>
@@ -149,7 +149,7 @@ function Index() {
           <div className="mt-2 grid grid-cols-3 gap-2">{actions.map(({ label, Icon, color }) => <button key={label} className="rounded-2xl bg-card p-3 text-left shadow-soft"><span className={`grid size-8 place-items-center rounded-full ${color}`}><Icon className="size-4" /></span><p className="mt-4 text-[12px] font-medium leading-snug">{label}</p></button>)}</div>
 
         </main>
-        <nav aria-label="Main navigation" className="fixed bottom-0 left-1/2 z-50 grid w-full max-w-[420px] -translate-x-1/2 grid-cols-5 rounded-t-3xl bg-primary px-2 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">{nav.map(({ label, Icon, active }) => <button key={label} aria-current={active ? "page" : undefined} className={`flex min-h-10 flex-col items-center justify-center gap-1 text-[10px] ${active ? "text-primary-foreground" : "text-primary-foreground/55"}`}><Icon className="size-5" />{label}</button>)}</nav>
+        <nav aria-label="Main navigation" className="fixed bottom-0 left-1/2 z-50 grid w-full max-w-[420px] -translate-x-1/2 grid-cols-5 rounded-t-3xl bg-primary px-2 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">{nav.map(({ label, Icon, to }) => { const active = label === "Summary"; return <Link key={label} to={to} aria-current={active ? "page" : undefined} className={`flex min-h-10 flex-col items-center justify-center gap-1 text-[10px] ${active ? "text-primary-foreground" : "text-primary-foreground/55"}`}><Icon className="size-5" />{label}</Link>; })}</nav>
       </div>
     </div>
   );

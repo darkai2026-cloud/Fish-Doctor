@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: limehealth-fish-care
+    runtime: node
+    region: oregon
+    plan: free
+    buildCommand: bun install && bun run build
+    startCommand: node .output/server/index.mjs
+    envVars:
+      - key: NITRO_PRESET
+        value: node-server
+      - key: NODE_VERSION
+        value: "20"
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff

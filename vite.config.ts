@@ -11,8 +11,8 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
   tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // Use node-server preset when building for Render (set NITRO_PRESET=node-server in env)
+  nitro: process.env["NITRO_PRESET"] === "node-server" ? { preset: "node-server" } : undefined,
 });

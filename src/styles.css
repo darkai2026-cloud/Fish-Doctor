@@ -208,3 +208,7 @@
 .pond-weather--rain img { filter: grayscale(.55) brightness(.7); }
 .pond-weather--rain .weather-shade { background: repeating-linear-gradient(110deg, transparent 0 15px, oklch(0.98 0 0 / .09) 16px 17px, transparent 18px 30px), linear-gradient(90deg, oklch(0.23 0.04 235 / .85), oklch(0.35 0.04 235 / .3)); }
 .pond-weather--rain.pond-weather--night img { filter: grayscale(.55) brightness(.7); }
+@keyframes typing-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30%           { transform: translateY(-4px); opacity: 1; }
+}
