@@ -25,7 +25,7 @@ const InputSchema = z.object({
 export const chatComplete = createServerFn({ method: "POST" })
   .validator(InputSchema)
   .handler(async ({ data }): Promise<string> => {
-    const apiKey = process.env["TOGETHER_API_KEY"];
+    const apiKey = process.env["TOGETHER_API_KEY"] ?? (import.meta.env["VITE_TOGETHER_API_KEY"] as string | undefined);
     if (!apiKey) throw new Error("TOGETHER_API_KEY not configured");
 
     const body = JSON.stringify({
