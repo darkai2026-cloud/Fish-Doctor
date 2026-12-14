@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Imported fish-care app
+- Keep the imported home screen in `src/routes/index.tsx` and pure care calculations in `src/lib/fish-care.ts` with tests beside the existing tests, preserving the source experience within TanStack Start.
+- Keep source dependency versions out of framework configuration; retain target TanStack pins for platform compatibility.
+- Import binary media through project-owned asset pointers; foreign project pointers cannot resolve here.

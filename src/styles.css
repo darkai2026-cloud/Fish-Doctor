@@ -62,6 +62,15 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-surface: var(--surface);
+  --color-mind: var(--mind);
+  --color-body: var(--body);
+  --color-warn: var(--warn);
+  --color-urgent: var(--urgent);
+  --color-progress-track: var(--progress-track);
+  --font-sans: "Noto Sans", system-ui, sans-serif;
+  --font-display: "Lexend", system-ui, sans-serif;
+  --shadow-soft: 0 6px 20px -10px oklch(0.3 0.06 160 / 0.25);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -74,14 +83,14 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --background: oklch(0.93 0.035 150);
+  --foreground: oklch(0.22 0.03 170);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.129 0.042 264.695);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
+  --primary: oklch(0.26 0.05 170);
+  --primary-foreground: oklch(0.98 0.01 150);
   --secondary: oklch(0.968 0.007 247.896);
   --secondary-foreground: oklch(0.208 0.042 265.755);
   --muted: oklch(0.968 0.007 247.896);
@@ -98,6 +107,12 @@
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
+  --surface: oklch(0.95 0.03 150);
+  --mind: oklch(0.68 0.13 195);
+  --body: oklch(0.6 0.16 145);
+  --warn: oklch(0.75 0.17 60);
+  --urgent: oklch(0.58 0.22 25);
+  --progress-track: oklch(0.95 0.03 60);
   --sidebar: oklch(0.984 0.003 247.858);
   --sidebar-foreground: oklch(0.129 0.042 264.695);
   --sidebar-primary: oklch(0.208 0.042 265.755);
@@ -154,3 +169,17 @@
     color: var(--color-foreground);
   }
 }
+
+/* The scenic card changes with local daylight and weather, without animation. */
+.pond-weather { min-height: 220px; }
+.weather-shade { background: linear-gradient(90deg, oklch(0.22 0.05 210 / .78), oklch(0.3 0.03 210 / .12)); }
+.pond-weather--morning img { filter: sepia(.12) saturate(.9); }
+.pond-weather--afternoon img { filter: saturate(1.12); }
+.pond-weather--sunset img { filter: sepia(.55) saturate(1.5) brightness(.8); }
+.pond-weather--sunset .weather-shade { background: linear-gradient(90deg, oklch(0.25 0.08 35 / .8), oklch(0.6 0.18 45 / .25)); }
+.pond-weather--evening img { filter: brightness(.6) saturate(.65); }
+.pond-weather--night img { filter: brightness(.3) saturate(.4); }
+.pond-weather--night .weather-shade { background: linear-gradient(90deg, oklch(0.2 0.04 260 / .75), oklch(0.22 0.06 260 / .35)); }
+.pond-weather--rain img { filter: grayscale(.6) brightness(.58); }
+.pond-weather--rain .weather-shade { background: repeating-linear-gradient(110deg, transparent 0 15px, oklch(0.98 0 0 / .09) 16px 17px, transparent 18px 30px), linear-gradient(90deg, oklch(0.23 0.04 235 / .85), oklch(0.35 0.04 235 / .3)); }
+.pond-weather--rain.pond-weather--night img { filter: grayscale(.6) brightness(.25); }

@@ -1,0 +1,62 @@
+{
+  "source": "https://github.com/examglow/pixel-perfect-mobile-app.git",
+  "commit": "de675cd51710b6682c755c544c505e8c8a9cfcec",
+  "capabilities": [
+    {
+      "capability": "code",
+      "source": "src/routes/index.tsx; src/styles.css",
+      "outcome": "import",
+      "status": "verified",
+      "next_action": "None"
+    },
+    {
+      "capability": "rules and tests",
+      "source": "src/lib/fish-care.ts; src/test/fish-care.test.ts",
+      "outcome": "import",
+      "status": "verified",
+      "next_action": "None"
+    },
+    {
+      "capability": "pond image",
+      "source": "src/assets/fish-pond.png.asset.json",
+      "outcome": "preserve",
+      "status": "blocked",
+      "next_action": "Requires original image file or accessible source asset; download returned 401"
+    },
+    {
+      "capability": "profile image",
+      "source": "src/assets/avatar.jpg",
+      "outcome": "preserve",
+      "status": "verified",
+      "next_action": "None"
+    },
+    {
+      "capability": "external weather",
+      "source": "Open-Meteo browser fetch on explicit location request",
+      "outcome": "preserve",
+      "status": "verified",
+      "next_action": "Live provider response not checked; browser flow verified using controlled forecast"
+    },
+    {
+      "capability": "schema, records, auth identities, authorization",
+      "source": "No database, accounts, or access controls found in application call sites",
+      "outcome": "not applicable",
+      "status": "verified",
+      "next_action": "None"
+    },
+    {
+      "capability": "storage, payments, email, AI, endpoints, callbacks, webhooks, schedules, secrets, cutover",
+      "source": "No associated application call sites; AI is explicitly illustrative only",
+      "outcome": "not applicable",
+      "status": "verified",
+      "next_action": "None"
+    },
+    {
+      "capability": "verification",
+      "source": "Home screen and profile/weather interactions",
+      "outcome": "verify",
+      "status": "verified",
+      "next_action": "None"
+    }
+  ]
+}
