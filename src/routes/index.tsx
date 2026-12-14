@@ -10,7 +10,7 @@ export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Fish Doctor" }, { name: "description", content: "Fish Doctor — AI fish care, local weather and feeding reminders." }, { property: "og:title", content: "Fish Doctor" }, { property: "og:description", content: "Fish Doctor — AI fish care and disease detection." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Index,
 });
-const nav = [{ label: "Summary", Icon: Home, to: "/" }, { label: "AI Chat", Icon: MessageCircle, to: "/chat" }, { label: "Shop", Icon: ShoppingBag, to: "/" }, { label: "Sell", Icon: Store, to: "/" }, { label: "Settings", Icon: Settings, to: "/settings" }];
+const nav = [{ label: "Summary", Icon: Home, to: "/" }, { label: "AI Chat", Icon: MessageCircle, to: "/chat" }, { label: "Shop", Icon: ShoppingBag, to: "/shop" }, { label: "Sell", Icon: Store, to: "/sell" }, { label: "Settings", Icon: Settings, to: "/settings" }];
 const actions = [
   { label: "Fish Doctor", Icon: Fish, color: "bg-mind/15 text-mind" },
   { label: "Market Price", Icon: TrendingUp, color: "bg-warn/15 text-warn" },

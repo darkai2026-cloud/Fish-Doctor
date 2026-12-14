@@ -12,10 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as SellRouteImport } from './routes/sell'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiConversationsRouteImport } from './routes/api.conversations'
+import { Route as ApiProductsRouteImport } from './routes/api.products'
 import { Route as ApiProfileRouteImport } from './routes/api.profile'
 import { Route as ApiSignupRouteImport } from './routes/api.signup'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api.auth.google'
@@ -36,9 +39,19 @@ const OnboardingRoute = OnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SellRoute = SellRouteImport.update({
+  id: '/sell',
+  path: '/sell',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShopRoute = ShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupRoute = SignupRouteImport.update({
@@ -54,6 +67,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
 const ApiConversationsRoute = ApiConversationsRouteImport.update({
   id: '/api/conversations',
   path: '/api/conversations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiProductsRoute = ApiProductsRouteImport.update({
+  id: '/api/products',
+  path: '/api/products',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiProfileRoute = ApiProfileRouteImport.update({
@@ -81,10 +99,13 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/chat': typeof ChatRoute
   '/onboarding': typeof OnboardingRoute
+  '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
+  '/shop': typeof ShopRoute
   '/signup': typeof SignupRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
   '/api/signup': typeof ApiSignupRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
@@ -94,10 +115,13 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/chat': typeof ChatRoute
   '/onboarding': typeof OnboardingRoute
+  '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
+  '/shop': typeof ShopRoute
   '/signup': typeof SignupRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
   '/api/signup': typeof ApiSignupRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
@@ -108,10 +132,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/chat': typeof ChatRoute
   '/onboarding': typeof OnboardingRoute
+  '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
+  '/shop': typeof ShopRoute
   '/signup': typeof SignupRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
   '/api/signup': typeof ApiSignupRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
@@ -123,10 +150,13 @@ export interface FileRouteTypes {
     | '/'
     | '/chat'
     | '/onboarding'
+    | '/sell'
     | '/settings'
+    | '/shop'
     | '/signup'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/products'
     | '/api/profile'
     | '/api/signup'
     | '/api/auth/google'
@@ -136,10 +166,13 @@ export interface FileRouteTypes {
     | '/'
     | '/chat'
     | '/onboarding'
+    | '/sell'
     | '/settings'
+    | '/shop'
     | '/signup'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/products'
     | '/api/profile'
     | '/api/signup'
     | '/api/auth/google'
@@ -149,10 +182,13 @@ export interface FileRouteTypes {
     | '/'
     | '/chat'
     | '/onboarding'
+    | '/sell'
     | '/settings'
+    | '/shop'
     | '/signup'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/products'
     | '/api/profile'
     | '/api/signup'
     | '/api/auth/google'
@@ -163,10 +199,13 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChatRoute: typeof ChatRoute
   OnboardingRoute: typeof OnboardingRoute
+  SellRoute: typeof SellRoute
   SettingsRoute: typeof SettingsRoute
+  ShopRoute: typeof ShopRoute
   SignupRoute: typeof SignupRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiConversationsRoute: typeof ApiConversationsRoute
+  ApiProductsRoute: typeof ApiProductsRoute
   ApiProfileRoute: typeof ApiProfileRoute
   ApiSignupRoute: typeof ApiSignupRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRouteWithChildren
@@ -195,11 +234,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sell': {
+      id: '/sell'
+      path: '/sell'
+      fullPath: '/sell'
+      preLoaderRoute: typeof SellRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shop': {
+      id: '/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof ShopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup': {
@@ -221,6 +274,13 @@ declare module '@tanstack/react-router' {
       path: '/api/conversations'
       fullPath: '/api/conversations'
       preLoaderRoute: typeof ApiConversationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/products': {
+      id: '/api/products'
+      path: '/api/products'
+      fullPath: '/api/products'
+      preLoaderRoute: typeof ApiProductsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/profile': {
@@ -270,10 +330,13 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChatRoute: ChatRoute,
   OnboardingRoute: OnboardingRoute,
+  SellRoute: SellRoute,
   SettingsRoute: SettingsRoute,
+  ShopRoute: ShopRoute,
   SignupRoute: SignupRoute,
   ApiChatRoute: ApiChatRoute,
   ApiConversationsRoute: ApiConversationsRoute,
+  ApiProductsRoute: ApiProductsRoute,
   ApiProfileRoute: ApiProfileRoute,
   ApiSignupRoute: ApiSignupRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRouteWithChildren,

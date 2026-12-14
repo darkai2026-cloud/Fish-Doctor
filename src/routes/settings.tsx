@@ -27,8 +27,8 @@ export const Route = createFileRoute("/settings")({
 const nav = [
   { label: "Summary", Icon: Home, to: "/" },
   { label: "AI Chat", Icon: MessageCircle, to: "/chat" },
-  { label: "Shop", Icon: ShoppingBag, to: "/" },
-  { label: "Sell", Icon: Store, to: "/" },
+  { label: "Shop", Icon: ShoppingBag, to: "/shop" },
+  { label: "Sell", Icon: Store, to: "/sell" },
   { label: "Settings", Icon: Settings, to: "/settings" },
 ];
 

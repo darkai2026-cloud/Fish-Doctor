@@ -63,6 +63,21 @@ export async function ensureDb(): Promise<Pool | null> {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
 
+        CREATE TABLE IF NOT EXISTS products (
+          id TEXT PRIMARY KEY,
+          seller_id TEXT NOT NULL,
+          seller_name TEXT NOT NULL,
+          name TEXT NOT NULL,
+          price TEXT NOT NULL,
+          description TEXT NOT NULL,
+          images JSONB NOT NULL DEFAULT '[]'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_products_created
+          ON products (created_at DESC);
+
         CREATE INDEX IF NOT EXISTS idx_conversations_user_updated
           ON conversations (user_id, updated_at DESC);
         CREATE INDEX IF NOT EXISTS idx_messages_conversation
