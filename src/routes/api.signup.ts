@@ -73,7 +73,10 @@ export const Route = createFileRoute("/api/signup")({
             if (!row) {
               return Response.json({ error: "No account found with that email. Please sign up." }, { status: 404 });
             }
-            if (row.password_hash && !verifyPassword(body.password!, row.password_hash)) {
+            if (!row.password_hash) {
+              return Response.json({ error: "This email is linked to Google. Please use Continue with Google." }, { status: 400 });
+            }
+            if (!verifyPassword(body.password!, row.password_hash)) {
               return Response.json({ error: "Incorrect password." }, { status: 401 });
             }
             const profRes = await db.query(
@@ -110,13 +113,22 @@ export const Route = createFileRoute("/api/signup")({
             });
           }
 
+          const existingUser = await db.query<{ id: string; password_hash: string | null }>(
+            `SELECT id, password_hash FROM users WHERE email = $1`,
+            [email]
+          );
+          if (existingUser.rows[0]?.password_hash) {
+            return Response.json({ error: "An account with this email already exists. Please sign in." }, { status: 409 });
+          }
+
           const passwordHash = body.password ? hashPassword(body.password) : null;
           const result = await db.query<{ id: string; name: string; email: string; provider: string }>(
             `INSERT INTO users (id, name, email, provider, password_hash)
              VALUES ($1, $2, $3, $4, $5)
              ON CONFLICT (email) DO UPDATE
                SET name = COALESCE(NULLIF(EXCLUDED.name, ''), users.name),
-                   provider = EXCLUDED.provider
+                   provider = EXCLUDED.provider,
+                   password_hash = COALESCE(EXCLUDED.password_hash, users.password_hash)
              RETURNING id, name, email, provider`,
             [id, name, email, provider, passwordHash]
           );

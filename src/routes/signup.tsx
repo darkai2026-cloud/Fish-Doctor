@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, Fish, Mail } from "lucide-react";
+import { Eye, EyeOff, Mail } from "lucide-react";
 import { toast } from "sonner";
 import {
   loadAuthUser,
@@ -47,7 +47,6 @@ function GoogleIcon() {
 function SignUpPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signup" | "signin">("signup");
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -150,7 +149,7 @@ function SignUpPage() {
 
     setLoading(true);
     void saveAndContinue({
-      name: name.trim() || trimmedEmail.split("@")[0] || "Fish Keeper",
+      name: trimmedEmail.split("@")[0] || "Fish Keeper",
       email: trimmedEmail,
       password,
       provider: "email",
@@ -161,18 +160,10 @@ function SignUpPage() {
     <div className="min-h-dvh bg-background font-sans text-foreground">
       <div className="mx-auto flex min-h-dvh max-w-[420px] flex-col bg-linear-to-b from-surface to-background px-5 pt-6 pb-8">
         <div className="my-auto py-6">
-          <div className="flex flex-col items-center text-center">
-            <span className="grid size-14 place-items-center rounded-2xl bg-mind/15 text-mind shadow-soft">
-              <Fish className="size-7" />
-            </span>
-            <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-primary">
+          <div className="text-center">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-primary">
               {mode === "signup" ? "Create your Fish Doctor account" : "Welcome back"}
             </h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              {mode === "signup"
-                ? "Sign up to save your farm, ponds, and Fish Doctor chats."
-                : "Sign in to access your fish farm and AI history."}
-            </p>
           </div>
 
           <div className="mt-7 space-y-4">
@@ -199,22 +190,6 @@ function SignUpPage() {
             )}
 
             <form onSubmit={handleEmailSubmit} className="space-y-3">
-              {mode === "signup" && (
-                <div>
-                  <label htmlFor="signup-name" className="mb-1 block text-xs font-medium text-muted-foreground">
-                    Full name
-                  </label>
-                  <input
-                    id="signup-name"
-                    type="text"
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    placeholder="Ama Mensah"
-                    className="w-full rounded-2xl border border-body/15 bg-card px-4 py-3 text-sm text-primary outline-none placeholder:text-muted-foreground/60 focus:border-primary"
-                  />
-                </div>
-              )}
-
               <div>
                 <label htmlFor="signup-email" className="mb-1 block text-xs font-medium text-muted-foreground">
                   Email address
