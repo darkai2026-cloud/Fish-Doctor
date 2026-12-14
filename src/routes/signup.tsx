@@ -54,12 +54,21 @@ function SignUpPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Auto sign-in if user already has an active account
+  // Auto sign-in if user already has an active account, or surface OAuth errors
   useEffect(() => {
     const existing = loadAuthUser();
     if (existing) {
       const prof = loadFarmProfile();
       void navigate({ to: prof?.onboarded ? "/" : "/onboarding", replace: true });
+      return;
+    }
+    const errParam = new URLSearchParams(window.location.search).get("error");
+    if (errParam === "google_not_configured") {
+      setError("Google sign-in is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Render Environment.");
+    } else if (errParam === "google_cancelled") {
+      setError("Google sign-in was cancelled.");
+    } else if (errParam) {
+      setError("Google sign-in failed. Please try again or use email.");
     }
   }, [navigate]);
 
@@ -122,11 +131,7 @@ function SignUpPage() {
   function handleGoogleSignUp() {
     setError(null);
     setLoading(true);
-    void saveAndContinue({
-      name: "Fish Keeper",
-      email: "google-account@fishdoctor.app",
-      provider: "google",
-    });
+    window.location.href = "/api/auth/google";
   }
 
   function handleEmailSubmit(e: React.FormEvent) {
