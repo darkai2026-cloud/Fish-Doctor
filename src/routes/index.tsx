@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Headset, MessageCircle, ShoppingBag, Store, Bell, Sparkles, Home, Settings, Fish, TrendingUp, Droplets, Utensils, BookOpen, ClipboardList, Sun, Moon, CloudRain, Sunset, MapPin, RefreshCw, Check, TriangleAlert } from "lucide-react";
+import { Headset, MessageCircle, ShoppingBag, Store, Bell, Clock, Home, Settings, Fish, TrendingUp, Droplets, Utensils, BookOpen, ClipboardList, Sun, Moon, CloudRain, Sunset, MapPin, RefreshCw, Check, TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
 import avatar from "@/assets/avatar.jpg.asset.json";
 import morningScene from "@/assets/pond-morning.webp.asset.json";
 import afternoonScene from "@/assets/pond-afternoon.webp.asset.json";
@@ -24,6 +25,10 @@ const actions = [
 ];
 const periodTitles: Record<Period, string> = { morning: "Fresh Morning", afternoon: "Sunny Afternoon", sunset: "Golden Sunset", evening: "Peaceful Evening", night: "Quiet Night" };
 
+const TRIAL_HOURS = 24;
+const TRIAL_STORAGE_KEY = "limehealth-trial-start";
+const UPGRADE_PRICE = "GH₵100";
+
 const pondScenes = { morning: morningScene, afternoon: afternoonScene, sunset: sunsetScene, evening: eveningScene, night: nightScene };
 
 function Index() {
@@ -33,7 +38,20 @@ function Index() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [auto, setAuto] = useState(false);
+  const [trialStart, setTrialStart] = useState<number | null>(null);
+  const [trialNow, setTrialNow] = useState(0);
   useEffect(() => { setNow(new Date()); setAuto(!window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
+  useEffect(() => {
+    const stored = Number(window.localStorage.getItem(TRIAL_STORAGE_KEY));
+    const start = Number.isFinite(stored) && stored > 0 ? stored : Date.now();
+    if (start !== stored) window.localStorage.setItem(TRIAL_STORAGE_KEY, String(start));
+    setTrialStart(start);
+    setTrialNow(Date.now());
+  }, []);
+  useEffect(() => {
+    const tick = window.setInterval(() => setTrialNow(Date.now()), 30000);
+    return () => window.clearInterval(tick);
+  }, []);
 
   async function loadWeather(position: { latitude: number; longitude: number }) {
     setBusy(true); setError("");
@@ -60,6 +78,12 @@ function Index() {
     }, () => { setBusy(false); setError("Location wasn’t shared. Allow location access and try again."); }, { timeout: 10000, maximumAge: 300000 });
   }
   const seconds = (now?.getTime() ?? 0) / 1000;
+  const trialEndsAt = trialStart === null ? null : trialStart + TRIAL_HOURS * 3_600_000;
+  const trialRemaining = trialEndsAt === null ? null : Math.max(0, trialEndsAt - (trialNow || Date.now()));
+  const trialExpired = trialRemaining !== null && trialRemaining <= 0;
+  const trialTitle = trialExpired ? "Free access ended" : `${trialRemaining === null ? TRIAL_HOURS : Math.max(1, Math.ceil(trialRemaining / 3_600_000))}h free access`;
+  const trialBadge = trialRemaining === null ? "Starting…" : trialExpired ? "Expired" : trialRemaining >= 3_600_000 ? `${Math.floor(trialRemaining / 3_600_000)}h ${Math.floor((trialRemaining % 3_600_000) / 60_000)}m remaining` : `${Math.max(1, Math.ceil(trialRemaining / 60_000))}m remaining`;
+  const trialSubtext = trialExpired ? "Upgrade to keep your feeding plans and pond tools." : "Trial active · Unlock full features";
   const local = now ? (forecast ? new Date(now.getTime() + forecast.utc_offset_seconds * 1000) : now) : null;
   const hour = local ? (forecast ? local.getUTCHours() : local.getHours()) : 8;
   const period = periodAt(hour, seconds, forecast?.daily.sunset.find(time => Math.abs(time - seconds) < 43200));
@@ -108,7 +132,19 @@ function Index() {
             <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{rainAlert ? "Clear drainage and check water quality after rain." : "Check appetite and water quality before feeding."}</p>
           </section>
 
-          <section className="mt-3 flex items-start justify-between rounded-3xl bg-card p-4 shadow-soft"><div><h2 className="flex items-center gap-2 font-display text-base font-bold text-primary"><Sparkles className="size-4 text-warn" />Pond Care Tip</h2><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Observe your fish before feeding. Uneaten feed can reduce water quality.</p></div></section>
+          <section aria-label="Free trial upgrade" className="mt-3 rounded-3xl border border-trial-border bg-trial-surface p-4 shadow-soft">
+            <div className="flex items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-trial-icon-bg text-trial-icon"><Clock className="size-5" /></span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h2 className="font-display text-[15px] font-bold leading-tight text-trial-ink">{trialTitle}</h2>
+                  <span className="rounded-full bg-trial-badge px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-trial-badge-ink">{trialBadge}</span>
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-trial-muted">{trialSubtext}</p>
+              </div>
+              <button onClick={() => toast("Checkout isn’t connected yet — upgrade will be available soon.")} className="shrink-0 rounded-full bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground transition-transform hover:scale-[1.03] active:scale-95">Upgrade {UPGRADE_PRICE}</button>
+            </div>
+          </section>
           <h2 className="mt-5 font-display text-base font-bold text-primary">Quick Actions</h2>
           <div className="mt-2 grid grid-cols-3 gap-2">{actions.map(({ label, Icon, color }) => <button key={label} className="rounded-2xl bg-card p-3 text-left shadow-soft"><span className={`grid size-8 place-items-center rounded-full ${color}`}><Icon className="size-4" /></span><p className="mt-4 text-[12px] font-medium leading-snug">{label}</p></button>)}</div>
 

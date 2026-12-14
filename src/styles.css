@@ -68,6 +68,14 @@
   --color-warn: var(--warn);
   --color-urgent: var(--urgent);
   --color-progress-track: var(--progress-track);
+  --color-trial-surface: var(--trial-surface);
+  --color-trial-border: var(--trial-border);
+  --color-trial-ink: var(--trial-ink);
+  --color-trial-muted: var(--trial-muted);
+  --color-trial-icon-bg: var(--trial-icon-bg);
+  --color-trial-icon: var(--trial-icon);
+  --color-trial-badge: var(--trial-badge);
+  --color-trial-badge-ink: var(--trial-badge-ink);
   --font-sans: "Noto Sans", system-ui, sans-serif;
   --font-display: "Lexend", system-ui, sans-serif;
   --shadow-soft: 0 6px 20px -10px oklch(0.3 0.06 160 / 0.25);
@@ -113,6 +121,14 @@
   --warn: oklch(0.75 0.17 60);
   --urgent: oklch(0.58 0.22 25);
   --progress-track: oklch(0.95 0.03 60);
+  --trial-surface: oklch(0.985 0.022 95);
+  --trial-border: oklch(0.91 0.065 92);
+  --trial-ink: oklch(0.28 0.05 60);
+  --trial-muted: oklch(0.52 0.07 65);
+  --trial-icon-bg: oklch(0.94 0.07 92);
+  --trial-icon: oklch(0.55 0.14 55);
+  --trial-badge: oklch(0.94 0.06 92);
+  --trial-badge-ink: oklch(0.42 0.13 45);
   --sidebar: oklch(0.984 0.003 247.858);
   --sidebar-foreground: oklch(0.129 0.042 264.695);
   --sidebar-primary: oklch(0.208 0.042 265.755);
@@ -157,6 +173,14 @@
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.551 0.027 264.364);
+  --trial-surface: oklch(0.24 0.035 85);
+  --trial-border: oklch(0.36 0.05 85);
+  --trial-ink: oklch(0.95 0.02 90);
+  --trial-muted: oklch(0.76 0.04 85);
+  --trial-icon-bg: oklch(0.33 0.07 88);
+  --trial-icon: oklch(0.82 0.12 75);
+  --trial-badge: oklch(0.33 0.07 88);
+  --trial-badge-ink: oklch(0.92 0.08 80);
 }
 
 @layer base {
