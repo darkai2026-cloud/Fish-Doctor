@@ -1,10 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TOGETHER_BASE, TOGETHER_FALLBACK_MODELS, SYSTEM_PROMPT } from "@/lib/together";
+import type { FarmProfile } from "@/lib/farm-profile";
 
 type ChatInputMessage = {
   role: "user" | "assistant";
   content: string | Array<{ type: string; text?: string; image_url?: { url: string } }>;
 };
+
+function buildSystemPrompt(farm?: FarmProfile | null): string {
+  if (!farm) return SYSTEM_PROMPT;
+  const details: string[] = [];
+  if (farm.farmName) details.push(`Farm name: ${farm.farmName}`);
+  if (farm.pondCount) details.push(`Number of ponds: ${farm.pondCount}`);
+  if (farm.fishCount) details.push(`Total fish: ${farm.fishCount}`);
+  if (farm.fishNames) details.push(`Fish species/names: ${farm.fishNames}`);
+  if (farm.restockedAt) details.push(`Last restocked: ${farm.restockedAt}`);
+  if (details.length === 0) return SYSTEM_PROMPT;
+  return `${SYSTEM_PROMPT}\n\nUSER'S FARM PROFILE (tailor your advice to this setup):\n- ${details.join("\n- ")}`;
+}
 
 function createSyntheticSseStream(text: string): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -38,12 +51,19 @@ export const Route = createFileRoute("/api/chat")({
           (import.meta.env["VITE_TOGETHER_API_KEY"] as string | undefined);
 
         let messages: ChatInputMessage[] = [];
+        let farmProfile: FarmProfile | null = null;
         try {
-          const body = (await request.json()) as { messages?: ChatInputMessage[] };
+          const body = (await request.json()) as {
+            messages?: ChatInputMessage[];
+            farmProfile?: FarmProfile | null;
+          };
           messages = Array.isArray(body.messages) ? body.messages : [];
+          farmProfile = body.farmProfile ?? null;
         } catch {
           return Response.json({ error: "Invalid JSON body" }, { status: 400 });
         }
+
+        const systemPrompt = buildSystemPrompt(farmProfile);
 
         const safeMessages = messages.filter(m => {
           if (typeof m.content === "string") return m.content.trim().length > 0;
@@ -71,7 +91,7 @@ export const Route = createFileRoute("/api/chat")({
                 body: JSON.stringify({
                   model,
                   messages: [
-                    { role: "system", content: SYSTEM_PROMPT },
+                    { role: "system", content: systemPrompt },
                     ...payloadMessages,
                   ],
                   stream: true,

@@ -51,6 +51,18 @@ export async function ensureDb(): Promise<Pool | null> {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
 
+        CREATE TABLE IF NOT EXISTS farm_profiles (
+          user_id TEXT PRIMARY KEY,
+          farm_name TEXT NOT NULL DEFAULT '',
+          pond_image TEXT,
+          pond_count TEXT,
+          fish_count TEXT,
+          fish_names TEXT,
+          restocked_at TEXT,
+          onboarded BOOLEAN NOT NULL DEFAULT TRUE,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
         CREATE INDEX IF NOT EXISTS idx_conversations_user_updated
           ON conversations (user_id, updated_at DESC);
         CREATE INDEX IF NOT EXISTS idx_messages_conversation

@@ -1,7 +1,15 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowLeft, Eye, EyeOff, Fish, Mail } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Eye, EyeOff, Fish, Mail } from "lucide-react";
 import { toast } from "sonner";
+import {
+  loadAuthUser,
+  loadFarmProfile,
+  saveAuthUser,
+  saveFarmProfile,
+  type AuthUser,
+  type FarmProfile,
+} from "@/lib/farm-profile";
 
 export const Route = createFileRoute("/signup")({
   head: () => ({
@@ -12,8 +20,6 @@ export const Route = createFileRoute("/signup")({
   }),
   component: SignUpPage,
 });
-
-const USER_STORAGE_KEY = "fish-doctor-user";
 
 function GoogleIcon() {
   return (
@@ -40,6 +46,7 @@ function GoogleIcon() {
 
 function SignUpPage() {
   const navigate = useNavigate();
+  const [mode, setMode] = useState<"signup" | "signin">("signup");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -47,39 +54,66 @@ function SignUpPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function saveAndContinue(user: { name: string; email: string; password?: string; provider: "google" | "email" }) {
+  // Auto sign-in if user already has an active account
+  useEffect(() => {
+    const existing = loadAuthUser();
+    if (existing) {
+      const prof = loadFarmProfile();
+      void navigate({ to: prof?.onboarded ? "/" : "/onboarding", replace: true });
+    }
+  }, [navigate]);
+
+  async function saveAndContinue(user: {
+    name: string;
+    email: string;
+    password?: string;
+    provider: "google" | "email";
+  }) {
     try {
       const res = await fetch("/api/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(user),
+        body: JSON.stringify({ ...user, mode }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
-        user?: { id: string; name: string; email: string; provider: string };
+        user?: AuthUser;
+        profile?: FarmProfile | null;
       };
       if (!res.ok) {
-        setError(data.error ?? "Could not create account.");
-        setLoading(false);
+        setError(data.error ?? "Could not authenticate.");
         return;
       }
-      const savedUser = data.user ?? {
+      const savedUser: AuthUser = data.user ?? {
         id: crypto.randomUUID(),
         name: user.name,
         email: user.email,
         provider: user.provider,
+        createdAt: new Date().toISOString(),
       };
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify({ ...savedUser, createdAt: new Date().toISOString() }));
+      saveAuthUser(savedUser);
+      if (data.profile) {
+        saveFarmProfile(data.profile);
+      }
+
       toast.success(`Welcome to Fish Doctor${savedUser.name ? `, ${savedUser.name}` : ""}!`);
-      void navigate({ to: "/chat" });
+      if (data.profile?.onboarded) {
+        void navigate({ to: "/", replace: true });
+      } else {
+        void navigate({ to: "/onboarding", replace: true });
+      }
     } catch {
-      localStorage.setItem(
-        USER_STORAGE_KEY,
-        JSON.stringify({ id: crypto.randomUUID(), name: user.name, email: user.email, provider: user.provider, createdAt: new Date().toISOString() })
-      );
+      const fallbackUser: AuthUser = {
+        id: crypto.randomUUID(),
+        name: user.name,
+        email: user.email,
+        provider: user.provider,
+        createdAt: new Date().toISOString(),
+      };
+      saveAuthUser(fallbackUser);
       toast.success(`Welcome to Fish Doctor${user.name ? `, ${user.name}` : ""}!`);
-      void navigate({ to: "/chat" });
+      void navigate({ to: "/onboarding", replace: true });
     } finally {
       setLoading(false);
     }
@@ -95,7 +129,7 @@ function SignUpPage() {
     });
   }
 
-  function handleEmailSignUp(e: React.FormEvent) {
+  function handleEmailSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
@@ -120,29 +154,19 @@ function SignUpPage() {
 
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">
-      <div className="mx-auto flex min-h-dvh max-w-[420px] flex-col bg-linear-to-b from-surface to-background px-5 pt-5 pb-8">
-        <header className="flex items-center justify-between">
-          <Link
-            to="/"
-            aria-label="Go back"
-            className="grid size-9 place-items-center rounded-full bg-card/80 text-primary shadow-soft"
-          >
-            <ArrowLeft className="size-5" />
-          </Link>
-          <span className="font-display text-sm font-bold text-primary">Fish Doctor</span>
-          <span className="size-9" />
-        </header>
-
-        <div className="my-auto py-8">
+      <div className="mx-auto flex min-h-dvh max-w-[420px] flex-col bg-linear-to-b from-surface to-background px-5 pt-6 pb-8">
+        <div className="my-auto py-6">
           <div className="flex flex-col items-center text-center">
             <span className="grid size-14 place-items-center rounded-2xl bg-mind/15 text-mind shadow-soft">
               <Fish className="size-7" />
             </span>
             <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-primary">
-              Create your account
+              {mode === "signup" ? "Create your Fish Doctor account" : "Welcome back"}
             </h1>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Save your pond history and get instant Fish Doctor alerts.
+              {mode === "signup"
+                ? "Sign up to save your farm, ponds, and Fish Doctor chats."
+                : "Sign in to access your fish farm and AI history."}
             </p>
           </div>
 
@@ -169,20 +193,22 @@ function SignUpPage() {
               </div>
             )}
 
-            <form onSubmit={handleEmailSignUp} className="space-y-3">
-              <div>
-                <label htmlFor="signup-name" className="mb-1 block text-xs font-medium text-muted-foreground">
-                  Full name
-                </label>
-                <input
-                  id="signup-name"
-                  type="text"
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  placeholder="Ama Mensah"
-                  className="w-full rounded-2xl border border-body/15 bg-card px-4 py-3 text-sm text-primary outline-none placeholder:text-muted-foreground/60 focus:border-primary"
-                />
-              </div>
+            <form onSubmit={handleEmailSubmit} className="space-y-3">
+              {mode === "signup" && (
+                <div>
+                  <label htmlFor="signup-name" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Full name
+                  </label>
+                  <input
+                    id="signup-name"
+                    type="text"
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    placeholder="Ama Mensah"
+                    className="w-full rounded-2xl border border-body/15 bg-card px-4 py-3 text-sm text-primary outline-none placeholder:text-muted-foreground/60 focus:border-primary"
+                  />
+                </div>
+              )}
 
               <div>
                 <label htmlFor="signup-email" className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -233,17 +259,21 @@ function SignUpPage() {
                 disabled={loading}
                 className="mt-2 w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:opacity-95 active:scale-[0.99] disabled:opacity-50"
               >
-                Sign up with email
+                {mode === "signup" ? "Sign up with email" : "Sign in with email"}
               </button>
             </form>
           </div>
         </div>
 
         <p className="text-center text-xs text-muted-foreground">
-          Already have a pond?{" "}
-          <Link to="/chat" className="font-semibold text-primary underline underline-offset-2">
-            Go to Fish Doctor
-          </Link>
+          {mode === "signup" ? "Already have an account?" : "New to Fish Doctor?"}{" "}
+          <button
+            type="button"
+            onClick={() => { setError(null); setMode(m => (m === "signup" ? "signin" : "signup")); }}
+            className="font-semibold text-primary underline underline-offset-2"
+          >
+            {mode === "signup" ? "Sign in" : "Create account"}
+          </button>
         </p>
       </div>
     </div>

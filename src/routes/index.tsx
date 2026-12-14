@@ -1,20 +1,16 @@
-﻿import { createFileRoute, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Headset, MessageCircle, ShoppingBag, Store, Bell, Clock, Home, Settings, Fish, TrendingUp, Droplets, Utensils, BookOpen, ClipboardList, Sun, Moon, CloudRain, Sunset, MapPin, RefreshCw, Check, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import avatar from "@/assets/avatar.jpg";
-import morningScene from "@/assets/pond-morning.webp.asset.json";
-import afternoonScene from "@/assets/pond-afternoon.webp.asset.json";
-import sunsetScene from "@/assets/pond-sunset.webp.asset.json";
-import eveningScene from "@/assets/pond-evening.webp.asset.json";
-import nightScene from "@/assets/pond-night.webp.asset.json";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
+import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Fish Doctor" }, { name: "description", content: "Fish Doctor — AI fish care, local weather and feeding reminders." }, { property: "og:title", content: "Fish Doctor" }, { property: "og:description", content: "Fish Doctor — AI fish care and disease detection." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Index,
 });
-const nav = [{ label: "Summary", Icon: Home, to: "/" }, { label: "AI Chat", Icon: MessageCircle, to: "/chat" }, { label: "Shop", Icon: ShoppingBag, to: "/" }, { label: "Sell", Icon: Store, to: "/" }, { label: "Settings", Icon: Settings, to: "/" }];
+const nav = [{ label: "Summary", Icon: Home, to: "/" }, { label: "AI Chat", Icon: MessageCircle, to: "/chat" }, { label: "Shop", Icon: ShoppingBag, to: "/" }, { label: "Sell", Icon: Store, to: "/" }, { label: "Settings", Icon: Settings, to: "/settings" }];
 const actions = [
   { label: "Fish Doctor", Icon: Fish, color: "bg-mind/15 text-mind" },
   { label: "Market Price", Icon: TrendingUp, color: "bg-warn/15 text-warn" },
@@ -29,9 +25,17 @@ const TRIAL_HOURS = 24;
 const TRIAL_STORAGE_KEY = "limehealth-trial-start";
 const UPGRADE_PRICE = "GH₵100";
 
-const pondScenes = { morning: morningScene, afternoon: afternoonScene, sunset: sunsetScene, evening: eveningScene, night: nightScene };
+const weatherScenes = {
+  sunny: "/images/pond-sunny.jpg",
+  rainy: "/images/pond-rainy.jpg",
+  cloudy: "/images/pond-cloudy.jpg",
+  night: "/images/pond-night.jpg",
+};
 
 function Index() {
+  const navigate = useNavigate();
+  const [farmProfile, setFarmProfile] = useState<FarmProfile | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [forecast, setForecast] = useState<Forecast | null>(null);
   const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -40,6 +44,33 @@ function Index() {
   const [auto, setAuto] = useState(false);
   const [trialStart, setTrialStart] = useState<number | null>(null);
   const [trialNow, setTrialNow] = useState(0);
+  useEffect(() => {
+    const user = loadAuthUser();
+    if (!user) {
+      void navigate({ to: "/signup", replace: true });
+      return;
+    }
+    const localProf = loadFarmProfile();
+    if (localProf?.onboarded) {
+      setFarmProfile(localProf);
+      setAuthChecked(true);
+    } else {
+      fetch(`/api/profile?userId=${encodeURIComponent(user.id)}`)
+        .then(r => r.json() as Promise<{ profile?: FarmProfile | null }>)
+        .then(data => {
+          if (data.profile?.onboarded) {
+            saveFarmProfile(data.profile);
+            setFarmProfile(data.profile);
+            setAuthChecked(true);
+          } else {
+            void navigate({ to: "/onboarding", replace: true });
+          }
+        })
+        .catch(() => {
+          void navigate({ to: "/onboarding", replace: true });
+        });
+    }
+  }, [navigate]);
   useEffect(() => { setNow(new Date()); setAuto(!window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
   useEffect(() => {
     const stored = Number(window.localStorage.getItem(TRIAL_STORAGE_KEY));
@@ -92,19 +123,32 @@ function Index() {
   const rainAlert = rainHours !== null;
   const WeatherIcon = rainy ? CloudRain : period === "night" ? Moon : period === "sunset" || period === "evening" ? Sunset : Sun;
   const weatherTitle = rainy ? `Rainy ${period.charAt(0).toUpperCase() + period.slice(1)}` : forecast && forecast.current.weather_code > 1 ? `Cloudy ${period.charAt(0).toUpperCase() + period.slice(1)}` : periodTitles[period];
+  const cardBgImage = farmProfile?.pondImage
+    ? farmProfile.pondImage
+    : rainy
+      ? weatherScenes.rainy
+      : period === "night"
+        ? weatherScenes.night
+        : forecast && forecast.current.weather_code > 1
+          ? weatherScenes.cloudy
+          : weatherScenes.sunny;
+  const brandTitle = farmProfile?.farmName?.trim() || "Fish Doctor";
+
+  if (!authChecked) return null;
+
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">
       <div className="mx-auto min-h-dvh max-w-[420px] bg-linear-to-b from-surface to-background">
         <main className="px-4 pt-5 pb-[calc(90px+env(safe-area-inset-bottom))]">
           <header className="flex items-center justify-between">
-            <div className="flex items-center gap-3"><img src={avatar} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="font-display text-[22px] font-bold tracking-tight text-primary">lime<span className="font-medium">health</span></span></div>
+            <div className="flex items-center gap-3"><img src={avatar} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="truncate font-display text-[20px] font-bold tracking-tight text-primary">{brandTitle}</span></div>
             <div className="flex gap-2"><button aria-label="Customer service" className="grid size-9 place-items-center rounded-full bg-card/70"><Headset className="size-5" /></button><button aria-label="Notifications" className="grid size-9 place-items-center rounded-full bg-card/70"><Bell className="size-5" /></button></div>
           </header>
           <p className="mt-6 text-center text-sm font-medium">Good {period === "sunset" ? "evening" : period} {period === "night" ? "🌙" : "☀️"}</p>
           <h1 className="mt-2 whitespace-nowrap text-center font-display text-[clamp(14px,4.6vw,19px)] font-bold leading-tight text-primary">Healthy fish, a thriving pond.</h1>
 
           <section aria-label="Pond weather" data-period={period} data-rainy={rainy} className={`pond-weather pond-weather--${period} ${rainy ? "pond-weather--rain" : ""} relative isolate mt-5 overflow-hidden rounded-3xl p-5 text-primary-foreground shadow-soft`}>
-            <img src={pondScenes[period].url} alt={`${rainy ? "Rainy " : ""}${period} pond scenery`} width={1200} height={675} fetchPriority="high" className="absolute inset-0 -z-20 size-full object-cover" />
+            <img src={cardBgImage} alt={`${rainy ? "Rainy " : ""}${period} pond scenery`} width={1200} height={675} fetchPriority="high" className="absolute inset-0 -z-20 size-full object-cover" />
             <div className="weather-shade absolute inset-0 -z-10" />
             <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-medium">{weatherTitle}</h2><WeatherIcon className="size-6" /></div>
             <p className="mt-1 font-display text-[46px] leading-tight tracking-tight">{forecast ? Math.round(forecast.current.temperature_2m) : "—"}<span className="text-[36px]">°C</span></p>

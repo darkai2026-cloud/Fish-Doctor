@@ -7,6 +7,7 @@ import {
   SquarePen, History, Play,
 } from "lucide-react";
 import { compressImage, extractVideoFrames } from "@/lib/media-utils";
+import { loadFarmProfile } from "@/lib/farm-profile";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -300,7 +301,7 @@ function ChatPage() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: apiMessages }),
+        body: JSON.stringify({ messages: apiMessages, farmProfile: loadFarmProfile() }),
         signal: AbortSignal.timeout(60000),
       });
 
