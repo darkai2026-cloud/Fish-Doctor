@@ -85,10 +85,14 @@ export const Route = createFileRoute("/api/auth/google/callback")({
               pond_count: string | null;
               fish_count: string | null;
               fish_names: string | null;
+              fish_stock: Array<{ species: string; count: string }> | null;
               restocked_at: string | null;
+              latitude: number | null;
+              longitude: number | null;
+              location_label: string | null;
               onboarded: boolean;
             }>(
-              `SELECT farm_name, pond_image, pond_count, fish_count, fish_names, restocked_at, onboarded
+              `SELECT farm_name, pond_image, pond_count, fish_count, fish_names, fish_stock, restocked_at, latitude, longitude, location_label, onboarded
                FROM farm_profiles WHERE user_id = $1`,
               [userId]
             );
@@ -100,7 +104,11 @@ export const Route = createFileRoute("/api/auth/google/callback")({
                 pondCount: p.pond_count ?? undefined,
                 fishCount: p.fish_count ?? undefined,
                 fishNames: p.fish_names ?? undefined,
+                fishStock: Array.isArray(p.fish_stock) ? p.fish_stock : undefined,
                 restockedAt: p.restocked_at ?? undefined,
+                latitude: p.latitude ?? undefined,
+                longitude: p.longitude ?? undefined,
+                locationLabel: p.location_label ?? undefined,
                 onboarded: p.onboarded,
               };
             }

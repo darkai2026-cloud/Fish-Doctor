@@ -80,7 +80,7 @@ export const Route = createFileRoute("/api/signup")({
               return Response.json({ error: "Incorrect password." }, { status: 401 });
             }
             const profRes = await db.query(
-              `SELECT farm_name, pond_image, pond_count, fish_count, fish_names, restocked_at, onboarded
+              `SELECT farm_name, pond_image, pond_count, fish_count, fish_names, fish_stock, restocked_at, latitude, longitude, location_label, onboarded
                FROM farm_profiles WHERE user_id = $1`,
               [row.id]
             );
@@ -91,7 +91,11 @@ export const Route = createFileRoute("/api/signup")({
                   pond_count: string | null;
                   fish_count: string | null;
                   fish_names: string | null;
+                  fish_stock: Array<{ species: string; count: string }> | null;
                   restocked_at: string | null;
+                  latitude: number | null;
+                  longitude: number | null;
+                  location_label: string | null;
                   onboarded: boolean;
                 }
               | undefined;
@@ -106,7 +110,11 @@ export const Route = createFileRoute("/api/signup")({
                     pondCount: p.pond_count ?? undefined,
                     fishCount: p.fish_count ?? undefined,
                     fishNames: p.fish_names ?? undefined,
+                    fishStock: Array.isArray(p.fish_stock) ? p.fish_stock : undefined,
                     restockedAt: p.restocked_at ?? undefined,
+                    latitude: p.latitude ?? undefined,
+                    longitude: p.longitude ?? undefined,
+                    locationLabel: p.location_label ?? undefined,
                     onboarded: p.onboarded,
                   }
                 : null,
@@ -134,7 +142,7 @@ export const Route = createFileRoute("/api/signup")({
           );
           const user = result.rows[0]!;
           const profRes = await db.query(
-            `SELECT farm_name, pond_image, pond_count, fish_count, fish_names, restocked_at, onboarded
+            `SELECT farm_name, pond_image, pond_count, fish_count, fish_names, fish_stock, restocked_at, latitude, longitude, location_label, onboarded
              FROM farm_profiles WHERE user_id = $1`,
             [user.id]
           );
@@ -145,7 +153,11 @@ export const Route = createFileRoute("/api/signup")({
                 pond_count: string | null;
                 fish_count: string | null;
                 fish_names: string | null;
+                fish_stock: Array<{ species: string; count: string }> | null;
                 restocked_at: string | null;
+                latitude: number | null;
+                longitude: number | null;
+                location_label: string | null;
                 onboarded: boolean;
               }
             | undefined;
@@ -161,7 +173,11 @@ export const Route = createFileRoute("/api/signup")({
                   pondCount: p.pond_count ?? undefined,
                   fishCount: p.fish_count ?? undefined,
                   fishNames: p.fish_names ?? undefined,
+                  fishStock: Array.isArray(p.fish_stock) ? p.fish_stock : undefined,
                   restockedAt: p.restocked_at ?? undefined,
+                  latitude: p.latitude ?? undefined,
+                  longitude: p.longitude ?? undefined,
+                  locationLabel: p.location_label ?? undefined,
                   onboarded: p.onboarded,
                 }
               : null,

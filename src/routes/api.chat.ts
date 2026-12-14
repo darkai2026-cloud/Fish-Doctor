@@ -23,6 +23,11 @@ function buildSystemPrompt(farm?: FarmProfile | null): string {
     if (farm.fishNames) details.push(`Fish species/names: ${farm.fishNames}`);
   }
   if (farm.restockedAt) details.push(`Last restocked: ${farm.restockedAt}`);
+  if (farm.locationLabel) {
+    details.push(`Location: ${farm.locationLabel}`);
+  } else if (farm.latitude != null && farm.longitude != null) {
+    details.push(`Location coordinates: ${farm.latitude.toFixed(2)}, ${farm.longitude.toFixed(2)}`);
+  }
   if (details.length === 0) return SYSTEM_PROMPT;
   return `${SYSTEM_PROMPT}\n\nUSER'S FARM PROFILE (tailor your advice to this setup):\n- ${details.join("\n- ")}`;
 }

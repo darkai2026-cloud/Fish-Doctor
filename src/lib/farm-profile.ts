@@ -19,6 +19,9 @@ export interface FarmProfile {
   fishNames?: string;
   fishStock?: FishStockEntry[];
   restockedAt?: string;
+  latitude?: number;
+  longitude?: number;
+  locationLabel?: string;
   onboarded: boolean;
 }
 

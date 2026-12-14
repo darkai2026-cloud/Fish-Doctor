@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Camera, Plus, X } from "lucide-react";
+import { ArrowLeft, Camera, Check, MapPin, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/media-utils";
 import {
@@ -15,13 +15,13 @@ export const Route = createFileRoute("/onboarding")({
   head: () => ({
     meta: [
       { title: "Setup — Fish Doctor" },
-      { name: "description", content: "Set up your farm profile." },
+      { name: "description", content: "Set up your pond and fish profile." },
     ],
   }),
   component: OnboardingPage,
 });
 
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 5;
 
 function OnboardingPage() {
   const navigate = useNavigate();
@@ -29,10 +29,12 @@ function OnboardingPage() {
 
   const [step, setStep] = useState(0);
   const [farmName, setFarmName] = useState("");
+  const [fishStock, setFishStock] = useState<FishStockEntry[]>([{ species: "", count: "" }]);
+  const [coords, setCoords] = useState<{ latitude: number; longitude: number; label?: string } | null>(null);
+  const [locBusy, setLocBusy] = useState(false);
   const [pondImage, setPondImage] = useState<string | undefined>(undefined);
   const [pondCount, setPondCount] = useState("");
   const [restockedAt, setRestockedAt] = useState("");
-  const [fishStock, setFishStock] = useState<FishStockEntry[]>([{ species: "", count: "" }]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -42,7 +44,7 @@ function OnboardingPage() {
       return;
     }
     const existing = loadFarmProfile();
-    if (existing?.onboarded) {
+    if (existing?.onboarded && existing.farmName?.trim()) {
       void navigate({ to: "/", replace: true });
     }
   }, [navigate]);
@@ -63,31 +65,85 @@ function OnboardingPage() {
     setFishStock(prev => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
   }
 
-  async function finish(skipAll = false) {
+  function requestLocation() {
+    if (!navigator.geolocation) {
+      toast.error("Location is not supported in this browser.");
+      return;
+    }
+    setLocBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      async pos => {
+        const latitude = pos.coords.latitude;
+        const longitude = pos.coords.longitude;
+        let label = `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`;
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`,
+            { signal: AbortSignal.timeout(5000) }
+          );
+          if (res.ok) {
+            const data = (await res.json()) as {
+              address?: { city?: string; town?: string; state?: string; country?: string };
+            };
+            const city = data.address?.city || data.address?.town || data.address?.state;
+            const country = data.address?.country;
+            if (city || country) label = [city, country].filter(Boolean).join(", ");
+          }
+        } catch {}
+        setCoords({ latitude, longitude, label });
+        setLocBusy(false);
+        toast.success(`Location saved: ${label}`);
+      },
+      () => {
+        setLocBusy(false);
+        toast.error("Location permission was denied.");
+      },
+      { timeout: 10000, maximumAge: 300000 }
+    );
+  }
+
+  function handleNext() {
+    if (step === 0 && !farmName.trim()) {
+      toast.error("Please enter your pond or farm name.");
+      return;
+    }
+    if (step === 1 && !fishStock.some(f => f.species.trim().length > 0)) {
+      toast.error("Please enter at least one fish name or species.");
+      return;
+    }
+    if (step < TOTAL_STEPS - 1) {
+      setStep(s => s + 1);
+    } else {
+      void finish();
+    }
+  }
+
+  async function finish() {
     setSaving(true);
     const user = loadAuthUser();
 
     const cleanStock = fishStock
       .map(f => ({ species: f.species.trim(), count: f.count.trim() }))
-      .filter(f => f.species || f.count);
+      .filter(f => f.species);
 
     const totalFish = cleanStock.reduce((sum, f) => sum + (Number(f.count) || 0), 0);
     const summaryNames = cleanStock
-      .map(f => (f.count ? `${f.species || "Fish"} (${f.count})` : f.species))
+      .map(f => (f.count ? `${f.species} (${f.count})` : f.species))
       .join(", ");
 
-    const profile: FarmProfile = skipAll
-      ? { farmName: "", onboarded: true }
-      : {
-          farmName: farmName.trim(),
-          pondImage,
-          pondCount: pondCount.trim() || undefined,
-          fishCount: totalFish > 0 ? String(totalFish) : undefined,
-          fishNames: summaryNames || undefined,
-          fishStock: cleanStock.length > 0 ? cleanStock : undefined,
-          restockedAt: restockedAt || undefined,
-          onboarded: true,
-        };
+    const profile: FarmProfile = {
+      farmName: farmName.trim(),
+      pondImage,
+      pondCount: pondCount.trim() || undefined,
+      fishCount: totalFish > 0 ? String(totalFish) : undefined,
+      fishNames: summaryNames || undefined,
+      fishStock: cleanStock,
+      restockedAt: restockedAt || undefined,
+      latitude: coords?.latitude,
+      longitude: coords?.longitude,
+      locationLabel: coords?.label,
+      onboarded: true,
+    };
 
     saveFarmProfile(profile);
     if (user) {
@@ -102,6 +158,13 @@ function OnboardingPage() {
     setSaving(false);
     void navigate({ to: "/", replace: true });
   }
+
+  const canProceed =
+    step === 0
+      ? farmName.trim().length > 0
+      : step === 1
+        ? fishStock.some(f => f.species.trim().length > 0)
+        : true;
 
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">
@@ -132,14 +195,9 @@ function OnboardingPage() {
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => void finish(true)}
-            disabled={saving}
-            className="px-2 py-1 text-xs font-medium text-muted-foreground hover:text-primary"
-          >
-            Skip
-          </button>
+          <span className="w-9 text-right text-xs font-medium text-muted-foreground">
+            {step + 1}/{TOTAL_STEPS}
+          </span>
         </div>
 
         {/* Step content */}
@@ -147,7 +205,7 @@ function OnboardingPage() {
           {step === 0 && (
             <div>
               <h1 className="font-display text-2xl font-bold text-primary">
-                What’s your farm name?
+                What’s your pond or farm name?
               </h1>
               <input
                 type="text"
@@ -163,78 +221,17 @@ function OnboardingPage() {
           {step === 1 && (
             <div>
               <h1 className="font-display text-2xl font-bold text-primary">
-                Add a photo of your pond
-              </h1>
-              <div className="mt-6">
-                {pondImage ? (
-                  <div className="relative overflow-hidden rounded-3xl">
-                    <img src={pondImage} alt="Your pond" className="h-52 w-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setPondImage(undefined)}
-                      aria-label="Remove photo"
-                      className="absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-black/60 text-white"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-body/25 text-sm font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
-                  >
-                    <Camera className="size-6" />
-                    Choose photo
-                  </button>
-                )}
-                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoPick} />
-              </div>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="space-y-6">
-              <h1 className="font-display text-2xl font-bold text-primary">
-                How many ponds?
-              </h1>
-              <input
-                type="number"
-                min="0"
-                autoFocus
-                value={pondCount}
-                onChange={e => setPondCount(e.target.value)}
-                placeholder="e.g. 3"
-                className="w-full border-b-2 border-body/20 bg-transparent pb-3 text-lg text-primary outline-none placeholder:text-muted-foreground/50 focus:border-primary"
-              />
-              <div>
-                <label htmlFor="restock-date" className="block text-xs font-medium text-muted-foreground">
-                  Last restocked (optional)
-                </label>
-                <input
-                  id="restock-date"
-                  type="date"
-                  value={restockedAt}
-                  onChange={e => setRestockedAt(e.target.value)}
-                  className="mt-2 w-full border-b-2 border-body/20 bg-transparent pb-2.5 text-base text-primary outline-none focus:border-primary"
-                />
-              </div>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div>
-              <h1 className="font-display text-2xl font-bold text-primary">
-                What fish do you have?
+                What fish are in your ponds?
               </h1>
               <div className="mt-6 space-y-3">
                 {fishStock.map((row, idx) => (
                   <div key={idx} className="flex items-center gap-2.5">
                     <input
                       type="text"
+                      autoFocus={idx === 0}
                       value={row.species}
                       onChange={e => updateFishRow(idx, "species", e.target.value)}
-                      placeholder="Fish type (e.g. Tilapia)"
+                      placeholder="Fish name (e.g. Tilapia)"
                       className="min-w-0 flex-1 border-b border-body/20 bg-transparent py-2.5 text-base text-primary outline-none placeholder:text-muted-foreground/50 focus:border-primary"
                     />
                     <input
@@ -269,20 +266,96 @@ function OnboardingPage() {
               </div>
             </div>
           )}
+
+          {step === 2 && (
+            <div>
+              <h1 className="font-display text-2xl font-bold text-primary">
+                Share your location
+              </h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Helps Fish Doctor give weather-aware and local pond advice.
+              </p>
+              <button
+                type="button"
+                onClick={requestLocation}
+                disabled={locBusy}
+                className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-2xl border border-body/20 bg-card py-4 text-sm font-semibold text-primary shadow-soft transition-colors hover:bg-card/80 disabled:opacity-50"
+              >
+                {coords ? <Check className="size-5 text-mind" /> : <MapPin className="size-5 text-mind" />}
+                {locBusy ? "Getting location…" : coords ? `Saved: ${coords.label}` : "Allow location access"}
+              </button>
+            </div>
+          )}
+
+          {step === 3 && (
+            <div>
+              <h1 className="font-display text-2xl font-bold text-primary">
+                Add a photo of your pond
+              </h1>
+              <div className="mt-6">
+                {pondImage ? (
+                  <div className="relative overflow-hidden rounded-3xl">
+                    <img src={pondImage} alt="Your pond" className="h-52 w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setPondImage(undefined)}
+                      aria-label="Remove photo"
+                      className="absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-black/60 text-white"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-body/25 text-sm font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+                  >
+                    <Camera className="size-6" />
+                    Choose photo (optional)
+                  </button>
+                )}
+                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoPick} />
+              </div>
+            </div>
+          )}
+
+          {step === 4 && (
+            <div className="space-y-6">
+              <h1 className="font-display text-2xl font-bold text-primary">
+                How many ponds?
+              </h1>
+              <input
+                type="number"
+                min="0"
+                autoFocus
+                value={pondCount}
+                onChange={e => setPondCount(e.target.value)}
+                placeholder="e.g. 3 (optional)"
+                className="w-full border-b-2 border-body/20 bg-transparent pb-3 text-lg text-primary outline-none placeholder:text-muted-foreground/50 focus:border-primary"
+              />
+              <div>
+                <label htmlFor="restock-date" className="block text-xs font-medium text-muted-foreground">
+                  Last restocked (optional)
+                </label>
+                <input
+                  id="restock-date"
+                  type="date"
+                  value={restockedAt}
+                  onChange={e => setRestockedAt(e.target.value)}
+                  className="mt-2 w-full border-b-2 border-body/20 bg-transparent pb-2.5 text-base text-primary outline-none focus:border-primary"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Bottom action */}
         <button
           type="button"
-          disabled={saving}
-          onClick={() => {
-            if (step < TOTAL_STEPS - 1) {
-              setStep(s => s + 1);
-            } else {
-              void finish(false);
-            }
-          }}
-          className="w-full rounded-full bg-primary py-3.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-95 disabled:opacity-50"
+          disabled={saving || !canProceed}
+          onClick={handleNext}
+          className="w-full rounded-full bg-primary py-3.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-95 disabled:opacity-40"
         >
           {saving ? "Saving…" : step < TOTAL_STEPS - 1 ? "Next" : "Done"}
         </button>

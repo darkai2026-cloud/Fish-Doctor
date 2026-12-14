@@ -1,6 +1,6 @@
 ﻿import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Headset, MessageCircle, ShoppingBag, Store, Bell, Clock, Home, Settings, Fish, TrendingUp, Droplets, Utensils, BookOpen, ClipboardList, Sun, Moon, CloudRain, Sunset, MapPin, RefreshCw, Check, TriangleAlert } from "lucide-react";
+import { Headset, MessageCircle, ShoppingBag, Store, Bell, Clock, Home, Settings, Fish, TrendingUp, Utensils, BookOpen, Sun, Moon, CloudRain, Sunset, Check, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import avatar from "@/assets/avatar.jpg";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
@@ -12,12 +12,10 @@ export const Route = createFileRoute("/")({
 });
 const nav = [{ label: "Summary", Icon: Home, to: "/" }, { label: "AI Chat", Icon: MessageCircle, to: "/chat" }, { label: "Shop", Icon: ShoppingBag, to: "/shop" }, { label: "Sell", Icon: Store, to: "/sell" }, { label: "Settings", Icon: Settings, to: "/settings" }];
 const actions = [
-  { label: "Fish Doctor", Icon: Fish, color: "bg-mind/15 text-mind" },
-  { label: "Market Price", Icon: TrendingUp, color: "bg-warn/15 text-warn" },
-  { label: "Water Quality", Icon: Droplets, color: "bg-mind/15 text-mind" },
-  { label: "Feeding Plan", Icon: Utensils, color: "bg-body/15 text-body" },
-  { label: "Pond Records", Icon: ClipboardList, color: "bg-body/15 text-body" },
-  { label: "Care Guide", Icon: BookOpen, color: "bg-warn/15 text-warn" },
+  { label: "Fish Doctor", Icon: Fish, color: "bg-mind/15 text-mind", to: "/doctor" },
+  { label: "Market Price", Icon: TrendingUp, color: "bg-warn/15 text-warn", to: "/market" },
+  { label: "Fish Guide", Icon: BookOpen, color: "bg-body/15 text-body", to: "/guide" },
+  { label: "Feeding Plan", Icon: Utensils, color: "bg-body/15 text-body", to: "/chat" },
 ];
 const periodTitles: Record<Period, string> = { morning: "Fresh Morning", afternoon: "Sunny Afternoon", sunset: "Golden Sunset", evening: "Peaceful Evening", night: "Quiet Night" };
 
@@ -51,25 +49,36 @@ function Index() {
       return;
     }
     const localProf = loadFarmProfile();
-    if (localProf?.onboarded) {
+    if (localProf?.onboarded && localProf.farmName?.trim()) {
       setFarmProfile(localProf);
       setAuthChecked(true);
-    } else {
-      fetch(`/api/profile?userId=${encodeURIComponent(user.id)}`)
-        .then(r => r.json() as Promise<{ profile?: FarmProfile | null }>)
-        .then(data => {
-          if (data.profile?.onboarded) {
-            saveFarmProfile(data.profile);
-            setFarmProfile(data.profile);
-            setAuthChecked(true);
-          } else {
-            void navigate({ to: "/onboarding", replace: true });
-          }
-        })
-        .catch(() => {
-          void navigate({ to: "/onboarding", replace: true });
-        });
+      if (localProf.latitude != null && localProf.longitude != null) {
+        const point = { latitude: localProf.latitude, longitude: localProf.longitude };
+        setCoordinates(point);
+        void loadWeather(point);
+      }
     }
+    fetch(`/api/profile?userId=${encodeURIComponent(user.id)}`)
+      .then(r => r.json() as Promise<{ profile?: FarmProfile | null }>)
+      .then(data => {
+        if (data.profile?.onboarded && data.profile.farmName?.trim()) {
+          saveFarmProfile(data.profile);
+          setFarmProfile(data.profile);
+          setAuthChecked(true);
+          if (data.profile.latitude != null && data.profile.longitude != null) {
+            const point = { latitude: data.profile.latitude, longitude: data.profile.longitude };
+            setCoordinates(point);
+            void loadWeather(point);
+          }
+        } else if (!localProf?.onboarded || !localProf.farmName?.trim()) {
+          void navigate({ to: "/onboarding", replace: true });
+        }
+      })
+      .catch(() => {
+        if (!localProf?.onboarded || !localProf.farmName?.trim()) {
+          void navigate({ to: "/onboarding", replace: true });
+        }
+      });
   }, [navigate]);
   useEffect(() => { setNow(new Date()); setAuto(!window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
   useEffect(() => {
@@ -100,14 +109,6 @@ function Index() {
     const weather = coordinates ? window.setInterval(() => { void loadWeather(coordinates); }, 900000) : undefined;
     return () => { window.clearInterval(clock); if (weather !== undefined) window.clearInterval(weather); };
   }, [auto, coordinates]);
-  function useLocation() {
-    if (!navigator.geolocation) { setError("Location is unavailable in this browser."); return; }
-    setBusy(true); setError("");
-    navigator.geolocation.getCurrentPosition(position => {
-      const point = { latitude: position.coords.latitude, longitude: position.coords.longitude };
-      setCoordinates(point); void loadWeather(point);
-    }, () => { setBusy(false); setError("Location wasn’t shared. Allow location access and try again."); }, { timeout: 10000, maximumAge: 300000 });
-  }
   const seconds = (now?.getTime() ?? 0) / 1000;
   const trialEndsAt = trialStart === null ? null : trialStart + TRIAL_HOURS * 3_600_000;
   const trialRemaining = trialEndsAt === null ? null : Math.max(0, trialEndsAt - (trialNow || Date.now()));
@@ -153,13 +154,8 @@ function Index() {
             <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-medium">{weatherTitle}</h2><WeatherIcon className="size-6" /></div>
             <p className="mt-1 font-display text-[46px] leading-tight tracking-tight">{forecast ? Math.round(forecast.current.temperature_2m) : "—"}<span className="text-[36px]">°C</span></p>
             <p className="mt-3 max-w-[260px] text-sm leading-relaxed">{rainy ? "Rainy conditions. Check pond drainage and water quality." : period === "night" ? "A calm night. Keep an eye on pond aeration." : "A little care today. Healthier fish tomorrow."}</p>
-            <p className="mt-3 text-[10px] font-medium">{forecast ? `Live forecast · updated ${new Date(forecast.current.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC` : "Local time · connect weather for a forecast"}</p>
+            <p className="mt-3 text-[10px] font-medium">{forecast ? `Live forecast · updated ${new Date(forecast.current.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC` : farmProfile?.locationLabel || "Local time"}</p>
           </section>
-          <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-            <button disabled={busy} onClick={coordinates ? () => void loadWeather(coordinates) : useLocation} className="flex items-center gap-1.5 rounded-full bg-card/70 px-3 py-2 font-semibold text-primary disabled:opacity-50">{coordinates ? <RefreshCw className="size-3.5" /> : <MapPin className="size-3.5" />}{busy ? "Connecting weather…" : coordinates ? "Refresh weather" : "Use my location"}</button>
-            {now && <button onClick={() => setAuto(value => !value)} className="px-2 py-2 text-muted-foreground">{auto ? "Pause updates" : "Resume updates"}</button>}
-          </div>
-          {!coordinates && <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">Share your coordinates with Open-Meteo to see your local forecast.</p>}
           {error && <p role="alert" className="mt-2 text-xs text-urgent">{error}</p>}
 
           <section aria-label="Pond care reminder" className={`pond-reminder mt-4 rounded-3xl border p-4 shadow-soft ${rainAlert ? "border-warn/25 bg-warn/10" : "border-body/15 bg-card"}`}>
@@ -190,7 +186,7 @@ function Index() {
             </div>
           </section>
           <h2 className="mt-5 font-display text-base font-bold text-primary">Quick Actions</h2>
-          <div className="mt-2 grid grid-cols-3 gap-2">{actions.map(({ label, Icon, color }) => <button key={label} className="rounded-2xl bg-card p-3 text-left shadow-soft"><span className={`grid size-8 place-items-center rounded-full ${color}`}><Icon className="size-4" /></span><p className="mt-4 text-[12px] font-medium leading-snug">{label}</p></button>)}</div>
+          <div className="mt-2 grid grid-cols-2 gap-2.5">{actions.map(({ label, Icon, color, to }) => <Link key={label} to={to} className="rounded-2xl bg-card p-3.5 text-left shadow-soft transition-transform active:scale-[0.98]"><span className={`grid size-8 place-items-center rounded-full ${color}`}><Icon className="size-4" /></span><p className="mt-3 text-[13px] font-semibold leading-snug text-primary">{label}</p></Link>)}</div>
 
         </main>
         <nav aria-label="Main navigation" className="fixed bottom-0 left-1/2 z-50 grid w-full max-w-[420px] -translate-x-1/2 grid-cols-5 rounded-t-3xl bg-primary px-2 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">{nav.map(({ label, Icon, to }) => { const active = label === "Summary"; return <Link key={label} to={to} aria-current={active ? "page" : undefined} className={`flex min-h-10 flex-col items-center justify-center gap-1 text-[10px] ${active ? "text-primary-foreground" : "text-primary-foreground/55"}`}><Icon className="size-5" />{label}</Link>; })}</nav>

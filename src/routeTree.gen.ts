@@ -11,6 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as DoctorRouteImport } from './routes/doctor'
+import { Route as GuideRouteImport } from './routes/guide'
+import { Route as MarketRouteImport } from './routes/market'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as SellRouteImport } from './routes/sell'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -18,6 +21,7 @@ import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiConversationsRouteImport } from './routes/api.conversations'
+import { Route as ApiMarketRouteImport } from './routes/api.market'
 import { Route as ApiProductsRouteImport } from './routes/api.products'
 import { Route as ApiProfileRouteImport } from './routes/api.profile'
 import { Route as ApiSignupRouteImport } from './routes/api.signup'
@@ -32,6 +36,21 @@ const IndexRoute = IndexRouteImport.update({
 const ChatRoute = ChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DoctorRoute = DoctorRouteImport.update({
+  id: '/doctor',
+  path: '/doctor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuideRoute = GuideRouteImport.update({
+  id: '/guide',
+  path: '/guide',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketRoute = MarketRouteImport.update({
+  id: '/market',
+  path: '/market',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingRoute = OnboardingRouteImport.update({
@@ -69,6 +88,11 @@ const ApiConversationsRoute = ApiConversationsRouteImport.update({
   path: '/api/conversations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMarketRoute = ApiMarketRouteImport.update({
+  id: '/api/market',
+  path: '/api/market',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiProductsRoute = ApiProductsRouteImport.update({
   id: '/api/products',
   path: '/api/products',
@@ -98,6 +122,9 @@ const ApiAuthGoogleCallbackRoute = ApiAuthGoogleCallbackRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/chat': typeof ChatRoute
+  '/doctor': typeof DoctorRoute
+  '/guide': typeof GuideRoute
+  '/market': typeof MarketRoute
   '/onboarding': typeof OnboardingRoute
   '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
@@ -105,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/market': typeof ApiMarketRoute
   '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
   '/api/signup': typeof ApiSignupRoute
@@ -114,6 +142,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/chat': typeof ChatRoute
+  '/doctor': typeof DoctorRoute
+  '/guide': typeof GuideRoute
+  '/market': typeof MarketRoute
   '/onboarding': typeof OnboardingRoute
   '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
@@ -121,6 +152,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/market': typeof ApiMarketRoute
   '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
   '/api/signup': typeof ApiSignupRoute
@@ -131,6 +163,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/chat': typeof ChatRoute
+  '/doctor': typeof DoctorRoute
+  '/guide': typeof GuideRoute
+  '/market': typeof MarketRoute
   '/onboarding': typeof OnboardingRoute
   '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
@@ -138,6 +173,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/market': typeof ApiMarketRoute
   '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
   '/api/signup': typeof ApiSignupRoute
@@ -149,6 +185,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/chat'
+    | '/doctor'
+    | '/guide'
+    | '/market'
     | '/onboarding'
     | '/sell'
     | '/settings'
@@ -156,6 +195,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/market'
     | '/api/products'
     | '/api/profile'
     | '/api/signup'
@@ -165,6 +205,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/chat'
+    | '/doctor'
+    | '/guide'
+    | '/market'
     | '/onboarding'
     | '/sell'
     | '/settings'
@@ -172,6 +215,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/market'
     | '/api/products'
     | '/api/profile'
     | '/api/signup'
@@ -181,6 +225,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/chat'
+    | '/doctor'
+    | '/guide'
+    | '/market'
     | '/onboarding'
     | '/sell'
     | '/settings'
@@ -188,6 +235,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/market'
     | '/api/products'
     | '/api/profile'
     | '/api/signup'
@@ -198,6 +246,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChatRoute: typeof ChatRoute
+  DoctorRoute: typeof DoctorRoute
+  GuideRoute: typeof GuideRoute
+  MarketRoute: typeof MarketRoute
   OnboardingRoute: typeof OnboardingRoute
   SellRoute: typeof SellRoute
   SettingsRoute: typeof SettingsRoute
@@ -205,6 +256,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiConversationsRoute: typeof ApiConversationsRoute
+  ApiMarketRoute: typeof ApiMarketRoute
   ApiProductsRoute: typeof ApiProductsRoute
   ApiProfileRoute: typeof ApiProfileRoute
   ApiSignupRoute: typeof ApiSignupRoute
@@ -225,6 +277,27 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/doctor': {
+      id: '/doctor'
+      path: '/doctor'
+      fullPath: '/doctor'
+      preLoaderRoute: typeof DoctorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guide': {
+      id: '/guide'
+      path: '/guide'
+      fullPath: '/guide'
+      preLoaderRoute: typeof GuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/market': {
+      id: '/market'
+      path: '/market'
+      fullPath: '/market'
+      preLoaderRoute: typeof MarketRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -274,6 +347,13 @@ declare module '@tanstack/react-router' {
       path: '/api/conversations'
       fullPath: '/api/conversations'
       preLoaderRoute: typeof ApiConversationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/market': {
+      id: '/api/market'
+      path: '/api/market'
+      fullPath: '/api/market'
+      preLoaderRoute: typeof ApiMarketRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/products': {
@@ -329,6 +409,9 @@ const ApiAuthGoogleRouteWithChildren = ApiAuthGoogleRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChatRoute: ChatRoute,
+  DoctorRoute: DoctorRoute,
+  GuideRoute: GuideRoute,
+  MarketRoute: MarketRoute,
   OnboardingRoute: OnboardingRoute,
   SellRoute: SellRoute,
   SettingsRoute: SettingsRoute,
@@ -336,6 +419,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   ApiChatRoute: ApiChatRoute,
   ApiConversationsRoute: ApiConversationsRoute,
+  ApiMarketRoute: ApiMarketRoute,
   ApiProductsRoute: ApiProductsRoute,
   ApiProfileRoute: ApiProfileRoute,
   ApiSignupRoute: ApiSignupRoute,

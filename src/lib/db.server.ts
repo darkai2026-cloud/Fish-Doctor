@@ -58,10 +58,19 @@ export async function ensureDb(): Promise<Pool | null> {
           pond_count TEXT,
           fish_count TEXT,
           fish_names TEXT,
+          fish_stock JSONB,
           restocked_at TEXT,
+          latitude DOUBLE PRECISION,
+          longitude DOUBLE PRECISION,
+          location_label TEXT,
           onboarded BOOLEAN NOT NULL DEFAULT TRUE,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+
+        ALTER TABLE farm_profiles ADD COLUMN IF NOT EXISTS fish_stock JSONB;
+        ALTER TABLE farm_profiles ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+        ALTER TABLE farm_profiles ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+        ALTER TABLE farm_profiles ADD COLUMN IF NOT EXISTS location_label TEXT;
 
         CREATE TABLE IF NOT EXISTS products (
           id TEXT PRIMARY KEY,
