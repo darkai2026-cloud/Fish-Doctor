@@ -101,6 +101,38 @@ export const Route = createFileRoute("/api/admin")({
           return Response.json({ error: "Could not update user" }, { status: 500 });
         }
       },
+
+      DELETE: async ({ request }) => {
+        if (!isAuthorized(request)) {
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const url = new URL(request.url);
+        const userId = url.searchParams.get("userId");
+        if (!userId) {
+          return Response.json({ error: "userId required" }, { status: 400 });
+        }
+
+        const db = await ensureDb().catch(() => null);
+        if (!db) return Response.json({ error: "Database unavailable" }, { status: 503 });
+
+        const client = await db.connect();
+        try {
+          await client.query("BEGIN");
+          await client.query(`DELETE FROM products WHERE seller_id = $1`, [userId]);
+          await client.query(`DELETE FROM conversations WHERE user_id = $1`, [userId]);
+          await client.query(`DELETE FROM farm_profiles WHERE user_id = $1`, [userId]);
+          await client.query(`DELETE FROM users WHERE id = $1`, [userId]);
+          await client.query("COMMIT");
+          return Response.json({ ok: true, userId });
+        } catch (err) {
+          await client.query("ROLLBACK").catch(() => {});
+          console.error("Admin delete user error:", err);
+          return Response.json({ error: "Could not delete user" }, { status: 500 });
+        } finally {
+          client.release();
+        }
+      },
     },
   },
 });
