@@ -65,6 +65,24 @@ function SettingsPage() {
       }
       setRestockedAt(local.restockedAt ?? "");
     }
+
+    fetch(`/api/profile?userId=${encodeURIComponent(auth.id)}`)
+      .then(r => r.json() as Promise<{ profile?: FarmProfile | null }>)
+      .then(data => {
+        const p = data.profile;
+        if (!p) return;
+        saveFarmProfile(p);
+        setFarmName(p.farmName ?? "");
+        setPondImage(p.pondImage);
+        setPondCount(p.pondCount ?? "");
+        if (p.fishStock && p.fishStock.length > 0) {
+          setFishStock(p.fishStock);
+        } else if (p.fishNames || p.fishCount) {
+          setFishStock([{ species: p.fishNames ?? "", count: p.fishCount ?? "" }]);
+        }
+        setRestockedAt(p.restockedAt ?? "");
+      })
+      .catch(() => {});
   }, [navigate]);
 
   function updateFishRow(index: number, field: keyof FishStockEntry, value: string) {

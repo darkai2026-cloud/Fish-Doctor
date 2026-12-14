@@ -31,6 +31,7 @@ function OnboardingPage() {
   const [farmName, setFarmName] = useState("");
   const [fishStock, setFishStock] = useState<FishStockEntry[]>([{ species: "", count: "" }]);
   const [coords, setCoords] = useState<{ latitude: number; longitude: number; label?: string } | null>(null);
+  const [manualLocation, setManualLocation] = useState("");
   const [locBusy, setLocBusy] = useState(false);
   const [pondImage, setPondImage] = useState<string | undefined>(undefined);
   const [pondCount, setPondCount] = useState("");
@@ -65,12 +66,32 @@ function OnboardingPage() {
     setFishStock(prev => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
   }
 
+  async function fallbackIpLocation() {
+    try {
+      const res = await fetch("/api/location", { signal: AbortSignal.timeout(7000) });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        latitude?: number;
+        longitude?: number;
+        label?: string;
+      };
+      if (typeof data.latitude === "number" && typeof data.longitude === "number") {
+        const label = data.label || "Your area";
+        setCoords({ latitude: data.latitude, longitude: data.longitude, label });
+        setManualLocation(label);
+        toast.success(`Location set: ${label}`);
+        return;
+      }
+    } catch {}
+    toast.error("Could not detect location automatically — you can type your city below.");
+  }
+
   function requestLocation() {
+    setLocBusy(true);
     if (!navigator.geolocation) {
-      toast.error("Location is not supported in this browser.");
+      void fallbackIpLocation().finally(() => setLocBusy(false));
       return;
     }
-    setLocBusy(true);
     navigator.geolocation.getCurrentPosition(
       async pos => {
         const latitude = pos.coords.latitude;
@@ -91,14 +112,14 @@ function OnboardingPage() {
           }
         } catch {}
         setCoords({ latitude, longitude, label });
+        setManualLocation(label);
         setLocBusy(false);
         toast.success(`Location saved: ${label}`);
       },
       () => {
-        setLocBusy(false);
-        toast.error("Location permission was denied.");
+        void fallbackIpLocation().finally(() => setLocBusy(false));
       },
-      { timeout: 10000, maximumAge: 300000 }
+      { timeout: 8000, maximumAge: 300000 }
     );
   }
 
@@ -141,7 +162,7 @@ function OnboardingPage() {
       restockedAt: restockedAt || undefined,
       latitude: coords?.latitude,
       longitude: coords?.longitude,
-      locationLabel: coords?.label,
+      locationLabel: manualLocation.trim() || coords?.label,
       onboarded: true,
     };
 
@@ -284,6 +305,13 @@ function OnboardingPage() {
                 {coords ? <Check className="size-5 text-mind" /> : <MapPin className="size-5 text-mind" />}
                 {locBusy ? "Getting location…" : coords ? `Saved: ${coords.label}` : "Allow location access"}
               </button>
+              <input
+                type="text"
+                value={manualLocation}
+                onChange={e => setManualLocation(e.target.value)}
+                placeholder="Or type your city / town (optional)"
+                className="mt-4 w-full border-b-2 border-body/20 bg-transparent pb-2.5 text-sm text-primary outline-none placeholder:text-muted-foreground/50 focus:border-primary"
+              />
             </div>
           )}
 

@@ -20,7 +20,7 @@ function MarketPage() {
   const [updatedAt, setUpdatedAt] = useState<string>("");
   const [usdToGhs, setUsdToGhs] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"all" | "fish" | "feed">("all");
+  const [tab, setTab] = useState<"all" | "fish" | "feed" | "equipment">("all");
   const [query, setQuery] = useState("");
 
   const fetchPrices = useCallback(async () => {
@@ -101,17 +101,17 @@ function MarketPage() {
           />
         </div>
 
-        <div className="mt-3 flex gap-2">
-          {(["all", "fish", "feed"] as const).map(t => (
+        <div className="mt-3 flex gap-2 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+          {(["all", "fish", "feed", "equipment"] as const).map(t => (
             <button
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold capitalize transition-colors ${
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold capitalize transition-colors ${
                 tab === t ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground"
               }`}
             >
-              {t === "all" ? "All" : t === "fish" ? "Fishes" : "Feeds"}
+              {t === "all" ? "All" : t === "fish" ? "Fishes" : t === "feed" ? "Feeds" : "Equipment"}
             </button>
           ))}
         </div>

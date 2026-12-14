@@ -117,6 +117,27 @@ function DoctorPage() {
           setResult(accumulated);
         }
       }
+
+      if (accumulated) {
+        const user = loadAuthUser();
+        if (user) {
+          const userDisplay = notes.trim() || (media?.kind === "video" ? "Video health check" : "Photo health check");
+          void fetch("/api/conversations", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: crypto.randomUUID(),
+              userId: user.id,
+              title: `Fish Doctor: ${userDisplay.slice(0, 28)}`,
+              createdAt: new Date().toISOString(),
+              messages: [
+                { role: "user", text: userDisplay, mediaKind: media?.kind, ts: new Date().toISOString() },
+                { role: "ai", text: accumulated, ts: new Date().toISOString() },
+              ],
+            }),
+          }).catch(() => {});
+        }
+      }
     } catch {
       toast.error("Could not complete diagnosis. Please try again.");
     } finally {

@@ -4,7 +4,7 @@ import { TOGETHER_BASE, TOGETHER_FALLBACK_MODELS } from "@/lib/together";
 
 export interface LivePriceItem {
   name: string;
-  category: "fish" | "feed";
+  category: "fish" | "feed" | "equipment";
   price: string;
   unit: string;
   trend: "up" | "down" | "stable";
@@ -109,13 +109,25 @@ export const Route = createFileRoute("/api/market")({
           const ghs = (usd: number) => `GH₵${Math.round(usd * usdToGhs)}`;
           liveItems = [
             { name: "Nile Tilapia (Table size)", category: "fish", price: `${ghs(3.2)} – ${ghs(4.1)}`, unit: "per kg", trend: "up", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "Nile Tilapia (Jumbo 600g+)", category: "fish", price: `${ghs(4.3)} – ${ghs(5.2)}`, unit: "per kg", trend: "up", source: fxLive ? "FX-Indexed Live" : "Market Index" },
             { name: "African Catfish (Live)", category: "fish", price: `${ghs(3.5)} – ${ghs(4.5)}`, unit: "per kg", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
-            { name: "Tilapia Fingerlings", category: "fish", price: `GH₵${(0.06 * usdToGhs).toFixed(2)}`, unit: "per fish", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
-            { name: "Catfish Juveniles", category: "fish", price: `GH₵${(0.12 * usdToGhs).toFixed(2)}`, unit: "per fish", trend: "up", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "African Catfish (Smoked)", category: "fish", price: `${ghs(6.5)} – ${ghs(8.0)}`, unit: "per kg", trend: "up", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "African Mudfish", category: "fish", price: `${ghs(4.0)} – ${ghs(5.0)}`, unit: "per kg", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "Common Carp", category: "fish", price: `${ghs(3.4)} – ${ghs(4.2)}`, unit: "per kg", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "Tilapia Fingerlings (5–10g)", category: "fish", price: `GH₵${(0.06 * usdToGhs).toFixed(2)}`, unit: "per fish", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "Catfish Juveniles (10–15g)", category: "fish", price: `GH₵${(0.12 * usdToGhs).toFixed(2)}`, unit: "per fish", trend: "up", source: fxLive ? "FX-Indexed Live" : "Market Index" },
             { name: "Floating Starter Feed (1.5–2mm)", category: "feed", price: ghs(32), unit: "per 15kg bag", trend: "up", source: fxLive ? "FX-Indexed Live" : "Market Index" },
             { name: "Floating Grower Feed (3–4mm)", category: "feed", price: ghs(28), unit: "per 15kg bag", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
             { name: "Floating Finisher Feed (6mm)", category: "feed", price: ghs(25), unit: "per 15kg bag", trend: "down", source: fxLive ? "FX-Indexed Live" : "Market Index" },
             { name: "Sinking Pond Feed", category: "feed", price: ghs(21), unit: "per 20kg bag", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "Broodstock Conditioning Feed", category: "feed", price: ghs(36), unit: "per 15kg bag", trend: "up", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "Artemia / Fry Micro-Feed", category: "feed", price: ghs(18), unit: "per 500g tin", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "pH & Ammonia Water Test Kit", category: "equipment", price: ghs(22), unit: "per kit", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "Dissolved Oxygen Test Kit", category: "equipment", price: ghs(28), unit: "per kit", trend: "up", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "Air Pump & Diffuser Stone Set", category: "equipment", price: ghs(45), unit: "per unit", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "Agricultural Pond Lime", category: "equipment", price: ghs(11), unit: "per 25kg bag", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "Pond Probiotics / Water Conditioner", category: "equipment", price: ghs(16), unit: "per 1kg pack", trend: "down", source: fxLive ? "FX-Indexed Live" : "Market Index" },
+            { name: "Fish Grading & Harvest Net", category: "equipment", price: ghs(38), unit: "per net", trend: "stable", source: fxLive ? "FX-Indexed Live" : "Market Index" },
           ];
         }
 

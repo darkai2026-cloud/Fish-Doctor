@@ -21,6 +21,7 @@ import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiConversationsRouteImport } from './routes/api.conversations'
+import { Route as ApiLocationRouteImport } from './routes/api.location'
 import { Route as ApiMarketRouteImport } from './routes/api.market'
 import { Route as ApiProductsRouteImport } from './routes/api.products'
 import { Route as ApiProfileRouteImport } from './routes/api.profile'
@@ -88,6 +89,11 @@ const ApiConversationsRoute = ApiConversationsRouteImport.update({
   path: '/api/conversations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLocationRoute = ApiLocationRouteImport.update({
+  id: '/api/location',
+  path: '/api/location',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMarketRoute = ApiMarketRouteImport.update({
   id: '/api/market',
   path: '/api/market',
@@ -132,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/location': typeof ApiLocationRoute
   '/api/market': typeof ApiMarketRoute
   '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/location': typeof ApiLocationRoute
   '/api/market': typeof ApiMarketRoute
   '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
@@ -173,6 +181,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/location': typeof ApiLocationRoute
   '/api/market': typeof ApiMarketRoute
   '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/location'
     | '/api/market'
     | '/api/products'
     | '/api/profile'
@@ -215,6 +225,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/location'
     | '/api/market'
     | '/api/products'
     | '/api/profile'
@@ -235,6 +246,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/location'
     | '/api/market'
     | '/api/products'
     | '/api/profile'
@@ -256,6 +268,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiConversationsRoute: typeof ApiConversationsRoute
+  ApiLocationRoute: typeof ApiLocationRoute
   ApiMarketRoute: typeof ApiMarketRoute
   ApiProductsRoute: typeof ApiProductsRoute
   ApiProfileRoute: typeof ApiProfileRoute
@@ -349,6 +362,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiConversationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/location': {
+      id: '/api/location'
+      path: '/api/location'
+      fullPath: '/api/location'
+      preLoaderRoute: typeof ApiLocationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/market': {
       id: '/api/market'
       path: '/api/market'
@@ -419,6 +439,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   ApiChatRoute: ApiChatRoute,
   ApiConversationsRoute: ApiConversationsRoute,
+  ApiLocationRoute: ApiLocationRoute,
   ApiMarketRoute: ApiMarketRoute,
   ApiProductsRoute: ApiProductsRoute,
   ApiProfileRoute: ApiProfileRoute,
