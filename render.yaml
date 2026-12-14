@@ -11,6 +11,8 @@ services:
         value: node-server
       - key: NODE_VERSION
         value: "20"
+      - key: TOGETHER_API_KEY
+        value: tgp_v1_9rfEWeTLbuccx0BEcvNnhaR5wiCdpgO3zN7M8o7HjF4
     headers:
       - path: /*
         name: X-Frame-Options
