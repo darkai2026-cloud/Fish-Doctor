@@ -31,8 +31,11 @@ export async function ensureDb(): Promise<Pool | null> {
           email TEXT UNIQUE NOT NULL,
           provider TEXT NOT NULL,
           password_hash TEXT,
+          is_pro BOOLEAN NOT NULL DEFAULT FALSE,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_pro BOOLEAN NOT NULL DEFAULT FALSE;
 
         CREATE TABLE IF NOT EXISTS conversations (
           id TEXT PRIMARY KEY,

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as DoctorRouteImport } from './routes/doctor'
 import { Route as GuideRouteImport } from './routes/guide'
@@ -19,6 +20,7 @@ import { Route as SellRouteImport } from './routes/sell'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as ApiAdminRouteImport } from './routes/api.admin'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiConversationsRouteImport } from './routes/api.conversations'
 import { Route as ApiLocationRouteImport } from './routes/api.location'
@@ -32,6 +34,11 @@ import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api.auth.goo
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChatRoute = ChatRouteImport.update({
@@ -77,6 +84,11 @@ const ShopRoute = ShopRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminRoute = ApiAdminRouteImport.update({
+  id: '/api/admin',
+  path: '/api/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
@@ -127,6 +139,7 @@ const ApiAuthGoogleCallbackRoute = ApiAuthGoogleCallbackRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/chat': typeof ChatRoute
   '/doctor': typeof DoctorRoute
   '/guide': typeof GuideRoute
@@ -136,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/signup': typeof SignupRoute
+  '/api/admin': typeof ApiAdminRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
   '/api/location': typeof ApiLocationRoute
@@ -148,6 +162,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/chat': typeof ChatRoute
   '/doctor': typeof DoctorRoute
   '/guide': typeof GuideRoute
@@ -157,6 +172,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/signup': typeof SignupRoute
+  '/api/admin': typeof ApiAdminRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
   '/api/location': typeof ApiLocationRoute
@@ -170,6 +186,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/chat': typeof ChatRoute
   '/doctor': typeof DoctorRoute
   '/guide': typeof GuideRoute
@@ -179,6 +196,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/signup': typeof SignupRoute
+  '/api/admin': typeof ApiAdminRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
   '/api/location': typeof ApiLocationRoute
@@ -193,6 +211,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/chat'
     | '/doctor'
     | '/guide'
@@ -202,6 +221,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shop'
     | '/signup'
+    | '/api/admin'
     | '/api/chat'
     | '/api/conversations'
     | '/api/location'
@@ -214,6 +234,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin'
     | '/chat'
     | '/doctor'
     | '/guide'
@@ -223,6 +244,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shop'
     | '/signup'
+    | '/api/admin'
     | '/api/chat'
     | '/api/conversations'
     | '/api/location'
@@ -235,6 +257,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/chat'
     | '/doctor'
     | '/guide'
@@ -244,6 +267,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shop'
     | '/signup'
+    | '/api/admin'
     | '/api/chat'
     | '/api/conversations'
     | '/api/location'
@@ -257,6 +281,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   ChatRoute: typeof ChatRoute
   DoctorRoute: typeof DoctorRoute
   GuideRoute: typeof GuideRoute
@@ -266,6 +291,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   ShopRoute: typeof ShopRoute
   SignupRoute: typeof SignupRoute
+  ApiAdminRoute: typeof ApiAdminRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiConversationsRoute: typeof ApiConversationsRoute
   ApiLocationRoute: typeof ApiLocationRoute
@@ -283,6 +309,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chat': {
@@ -346,6 +379,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin': {
+      id: '/api/admin'
+      path: '/api/admin'
+      fullPath: '/api/admin'
+      preLoaderRoute: typeof ApiAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat': {
@@ -428,6 +468,7 @@ const ApiAuthGoogleRouteWithChildren = ApiAuthGoogleRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   ChatRoute: ChatRoute,
   DoctorRoute: DoctorRoute,
   GuideRoute: GuideRoute,
@@ -437,6 +478,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   ShopRoute: ShopRoute,
   SignupRoute: SignupRoute,
+  ApiAdminRoute: ApiAdminRoute,
   ApiChatRoute: ApiChatRoute,
   ApiConversationsRoute: ApiConversationsRoute,
   ApiLocationRoute: ApiLocationRoute,

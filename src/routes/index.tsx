@@ -142,7 +142,7 @@ function Index() {
       <div className="mx-auto min-h-dvh max-w-[420px] bg-linear-to-b from-surface to-background">
         <main className="px-4 pt-5 pb-[calc(90px+env(safe-area-inset-bottom))]">
           <header className="flex items-center justify-between">
-            <div className="flex items-center gap-3"><img src={avatar} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="truncate font-display text-[20px] font-bold tracking-tight text-primary">{brandTitle}</span></div>
+            <div className="flex items-center gap-3"><img src={farmProfile?.pondImage || avatar} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="truncate font-display text-[20px] font-bold tracking-tight text-primary">{brandTitle}</span></div>
             <div className="flex gap-2"><button aria-label="Customer service" className="grid size-9 place-items-center rounded-full bg-card/70"><Headset className="size-5" /></button><button aria-label="Notifications" className="grid size-9 place-items-center rounded-full bg-card/70"><Bell className="size-5" /></button></div>
           </header>
           <p className="mt-6 text-center text-sm font-medium">Good {period === "sunset" ? "evening" : period} {period === "night" ? "🌙" : "☀️"}</p>
@@ -151,7 +151,7 @@ function Index() {
           <section aria-label="Pond weather" data-period={period} data-rainy={rainy} className={`pond-weather pond-weather--${period} ${rainy ? "pond-weather--rain" : ""} relative isolate mt-5 overflow-hidden rounded-3xl p-5 text-primary-foreground shadow-soft`}>
             <img src={cardBgImage} alt={`${rainy ? "Rainy " : ""}${period} pond scenery`} width={1200} height={675} fetchPriority="high" className="absolute inset-0 -z-20 size-full object-cover" />
             <div className="weather-shade absolute inset-0 -z-10" />
-            <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-medium">{weatherTitle}</h2><WeatherIcon className="size-6" /></div>
+            <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-medium">{weatherTitle}</h2></div>
             <p className="mt-1 font-display text-[46px] leading-tight tracking-tight">{forecast ? Math.round(forecast.current.temperature_2m) : "—"}<span className="text-[36px]">°C</span></p>
             <p className="mt-3 max-w-[260px] text-sm leading-relaxed">{rainy ? "Rainy conditions. Check pond drainage and water quality." : period === "night" ? "A calm night. Keep an eye on pond aeration." : "A little care today. Healthier fish tomorrow."}</p>
             <p className="mt-3 text-[10px] font-medium">{forecast ? `Live forecast · updated ${new Date(forecast.current.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC` : farmProfile?.locationLabel || "Local time"}</p>
@@ -159,22 +159,15 @@ function Index() {
           {error && <p role="alert" className="mt-2 text-xs text-urgent">{error}</p>}
 
           <section aria-label="Pond care reminder" className={`pond-reminder mt-4 rounded-3xl border p-4 shadow-soft ${rainAlert ? "border-warn/25 bg-warn/10" : "border-body/15 bg-card"}`}>
-            <div className="flex items-center gap-3">
-              <span className={`grid size-10 shrink-0 place-items-center rounded-2xl ${rainAlert ? "bg-warn/15 text-warn" : "bg-body/10 text-body"}`}>
-                {rainAlert ? <TriangleAlert className="size-5" /> : <Fish className="size-5" />}
-              </span>
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{rainAlert ? "Weather alert" : "Pond check"}</p>
-                <h2 className="mt-0.5 font-display text-[15px] font-bold leading-snug text-primary">{rainAlert ? rainHours === 0 ? "Rain at your pond" : `Rain in ${rainHours} ${rainHours === 1 ? "hour" : "hours"}` : "A little care, every day"}</h2>
-              </div>
-              {!rainAlert && <Check className="ml-auto size-4 shrink-0 text-body" />}
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{rainAlert ? "Weather alert" : "Pond check"}</p>
+              <h2 className="mt-0.5 font-display text-[15px] font-bold leading-snug text-primary">{rainAlert ? rainHours === 0 ? "Rain at your pond" : `Rain in ${rainHours} ${rainHours === 1 ? "hour" : "hours"}` : "A little care, every day"}</h2>
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{rainAlert ? "Clear drainage and check water quality after rain." : "Check appetite and water quality before feeding."}</p>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{rainAlert ? "Clear drainage and check water quality after rain." : "Check appetite and water quality before feeding."}</p>
           </section>
 
           <section aria-label="Free trial upgrade" className="mt-3 rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
             <div className="flex items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-mind/15 text-mind"><Clock className="size-5" /></span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <h2 className="font-display text-[15px] font-bold leading-tight text-primary">{trialTitle}</h2>
@@ -186,7 +179,7 @@ function Index() {
             </div>
           </section>
           <h2 className="mt-5 font-display text-base font-bold text-primary">Quick Actions</h2>
-          <div className="mt-2 grid grid-cols-2 gap-2.5">{actions.map(({ label, Icon, color, to }) => <Link key={label} to={to} className="rounded-2xl bg-card p-3.5 text-left shadow-soft transition-transform active:scale-[0.98]"><span className={`grid size-8 place-items-center rounded-full ${color}`}><Icon className="size-4" /></span><p className="mt-3 text-[13px] font-semibold leading-snug text-primary">{label}</p></Link>)}</div>
+          <div className="mt-2 grid grid-cols-2 gap-2.5">{actions.map(({ label, to }) => <Link key={label} to={to} className="rounded-2xl border border-body/10 bg-card px-4 py-4 text-left shadow-soft transition-transform active:scale-[0.98]"><p className="text-[14px] font-semibold leading-snug text-primary">{label}</p></Link>)}</div>
 
         </main>
         <nav aria-label="Main navigation" className="fixed bottom-0 left-1/2 z-50 grid w-full max-w-[420px] -translate-x-1/2 grid-cols-5 rounded-t-3xl bg-primary px-2 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">{nav.map(({ label, Icon, to }) => { const active = label === "Summary"; return <Link key={label} to={to} aria-current={active ? "page" : undefined} className={`flex min-h-10 flex-col items-center justify-center gap-1 text-[10px] ${active ? "text-primary-foreground" : "text-primary-foreground/55"}`}><Icon className="size-5" />{label}</Link>; })}</nav>

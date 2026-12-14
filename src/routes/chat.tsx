@@ -367,7 +367,8 @@ function ChatPage() {
       });
     } catch (err) {
       console.error("Chat error:", err);
-      setApiError("Fish Doctor had a temporary connection hiccup. Please try sending again.");
+      const msg = err instanceof Error ? err.message : "Could not reach Fish Doctor. Please try again.";
+      setApiError(msg);
       // Remove the empty AI placeholder
       setConversations(prev => prev.map(c => {
         if (c.id !== activeId) return c;

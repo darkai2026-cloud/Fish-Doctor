@@ -87,7 +87,10 @@ function DoctorPage() {
         signal: AbortSignal.timeout(60000),
       });
 
-      if (!res.ok || !res.body) throw new Error("Failed to reach Fish Doctor");
+      if (!res.ok || !res.body) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error ?? "Failed to reach Fish Doctor");
+      }
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();

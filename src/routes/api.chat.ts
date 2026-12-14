@@ -139,23 +139,14 @@ export const Route = createFileRoute("/api/chat")({
           }
         }
 
-        // Never surface a raw 402/502 error — return immediate offline Fish Doctor guidance
-        const fallbackAdvice =
-          "⚠️ Fish Doctor is currently running in offline backup mode. While live AI reconnects, here are immediate steps for any fish emergency:\n\n" +
-          "1. **Check water quality immediately**: Test ammonia (target 0 ppm), nitrite (target 0 ppm), pH, and temperature.\n" +
-          "2. **Increase aeration**: Turn on air stones or splashers if fish are gasping at the surface.\n" +
-          "3. **Partial water change**: Perform a 25–30% water change with dechlorinated, temperature-matched water if fish look stressed or lethargic.\n" +
-          "4. **Isolate sick fish**: Move any fish with white spots, fin rot, or red sores to a quarantine tank and pause feeding for 24 hours.\n\n" +
-          "Please try sending your message again in a moment.";
-
-        return new Response(createSyntheticSseStream(fallbackAdvice), {
-          status: 200,
-          headers: {
-            "Content-Type": "text/event-stream; charset=utf-8",
-            "Cache-Control": "no-cache, no-transform",
-            Connection: "keep-alive",
+        return Response.json(
+          {
+            error: apiKey
+              ? "AI API key has no remaining credits or is temporarily unavailable. Please add credits to TOGETHER_API_KEY in Render."
+              : "TOGETHER_API_KEY is not configured on the server.",
           },
-        });
+          { status: 502 }
+        );
       },
     },
   },
