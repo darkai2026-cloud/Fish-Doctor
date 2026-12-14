@@ -11,7 +11,7 @@ import nightScene from "@/assets/pond-night.webp.asset.json";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "limehealth — Fish Care" }, { name: "description", content: "Your fish-care summary, local weather and feeding reminders." }, { property: "og:title", content: "limehealth — Fish Care" }, { property: "og:description", content: "Weather-aware guidance for healthier fish." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "Fish Doctor" }, { name: "description", content: "Fish Doctor — AI fish care, local weather and feeding reminders." }, { property: "og:title", content: "Fish Doctor" }, { property: "og:description", content: "Fish Doctor — AI fish care and disease detection." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Index,
 });
 const nav = [{ label: "Summary", Icon: Home, to: "/" }, { label: "AI Chat", Icon: MessageCircle, to: "/chat" }, { label: "Shop", Icon: ShoppingBag, to: "/" }, { label: "Sell", Icon: Store, to: "/" }, { label: "Settings", Icon: Settings, to: "/" }];

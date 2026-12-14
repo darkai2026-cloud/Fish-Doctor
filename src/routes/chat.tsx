@@ -2,16 +2,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
   Send, Fish, Plus, Trash2,
-  ChevronDown, Image as ImageIcon, X,
-  PanelLeftOpen, PanelLeftClose, AlertCircle, ArrowLeft,
+  ChevronDown, X, AlertCircle, ArrowLeft,
   Copy, Check, ThumbsUp, ThumbsDown, Share,
+  SquarePen, History, Play,
 } from "lucide-react";
+import { compressImage, extractVideoFrames } from "@/lib/media-utils";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
     meta: [
-      { title: "limehealth — AI Chat" },
-      { name: "description", content: "Ask your fish-care AI anything about your pond." },
+      { title: "Fish Doctor — AI Chat" },
+      { name: "description", content: "Fish Doctor AI — instant fish disease detection, water quality, and pond care." },
     ],
   }),
   component: ChatPage,
@@ -20,11 +21,19 @@ export const Route = createFileRoute("/chat")({
 // ── types ──────────────────────────────────────────────────────────────────────
 type Role = "user" | "ai";
 
+interface PendingMedia {
+  kind: "image" | "video";
+  previewUrl: string;
+  frames: string[];
+}
+
 interface ChatMessage {
   id: number;
   role: Role;
   text: string;
-  image?: string; // data-url
+  image?: string;
+  video?: string;
+  frames?: string[];
   ts: Date;
 }
 
@@ -56,10 +65,10 @@ function loadConversations(): Conversation[] {
 
 function saveConversations(convos: Conversation[]) {
   try {
-    // Don't persist image data-URLs — they bloat storage. Strip before saving.
+    // Don't persist media data-URLs — they bloat storage. Strip before saving.
     const stripped = convos.map(c => ({
       ...c,
-      messages: c.messages.map(({ image: _image, ...m }) => m),
+      messages: c.messages.map(({ image: _image, video: _video, frames: _frames, ...m }) => m),
     }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stripped));
   } catch {}
@@ -72,23 +81,34 @@ function newConvo(): Conversation {
 function titleFromMessages(msgs: ChatMessage[]): string {
   const first = msgs.find(m => m.role === "user");
   if (!first) return "New conversation";
-  const text = first.text === "(image)" ? "Image question" : first.text;
+  const text = first.text === "(image)"
+    ? "Photo check"
+    : first.text === "(video)"
+      ? "Video check"
+      : first.text;
   return text.slice(0, 36) + (text.length > 36 ? "…" : "");
 }
 
 // ── build Together-compatible message history ──────────────────────────────────
 function buildApiMessages(messages: ChatMessage[]) {
   return messages
-    .filter(m => m.text !== "(image)" || m.image) // skip bare "(image)" with no image
-    .filter(m => m.text.trim() || m.image)         // skip empty messages
+    .filter(m => (m.text !== "(image)" && m.text !== "(video)") || m.image || m.frames?.length)
+    .filter(m => m.text.trim() || m.image || m.frames?.length)
     .map(m => {
       const role = m.role === "ai" ? "assistant" as const : "user" as const;
-      if (m.image) {
+      const mediaFrames = m.frames?.length ? m.frames : m.image ? [m.image] : [];
+      if (mediaFrames.length > 0) {
+        const hasUserText = m.text && m.text !== "(image)" && m.text !== "(video)";
+        const textPrompt = m.video
+          ? `[Video attached: ${mediaFrames.length} sequential frames from the user's fish/pond video. Inspect behavior, swimming, surface gasping, and any visible signs of illness.]${hasUserText ? ` ${m.text}` : ""}`
+          : hasUserText
+            ? m.text
+            : "Please inspect this photo of my fish/pond and warn me immediately if you see any illness or distress.";
         return {
           role,
           content: [
-            ...(m.text && m.text !== "(image)" ? [{ type: "text" as const, text: m.text }] : []),
-            { type: "image_url" as const, image_url: { url: m.image } },
+            { type: "text" as const, text: textPrompt },
+            ...mediaFrames.map(url => ({ type: "image_url" as const, image_url: { url } })),
           ],
         };
       }
@@ -109,8 +129,9 @@ function ChatPage() {
   const [input, setInput]           = useState("");
   const [streaming, setStreaming]   = useState(false);
   const [showScroll, setShowScroll] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [recentOpen, setRecentOpen] = useState(false);
+  const [pendingMedia, setPendingMedia] = useState<PendingMedia | null>(null);
+  const [extractingMedia, setExtractingMedia] = useState(false);
   const [apiError, setApiError]     = useState<string | null>(null);
 
   const bottomRef  = useRef<HTMLDivElement>(null);
@@ -141,9 +162,9 @@ function ChatPage() {
     const c = newConvo();
     setConversations(prev => [c, ...prev]);
     setActiveId(c.id);
-    setSidebarOpen(false);
+    setRecentOpen(false);
     setInput("");
-    setPendingImage(null);
+    setPendingMedia(null);
     setApiError(null);
     setStreaming(false);
   }, []);
@@ -163,7 +184,7 @@ function ChatPage() {
 
   function switchTo(id: string) {
     setActiveId(id);
-    setSidebarOpen(false);
+    setRecentOpen(false);
     setApiError(null);
     setStreaming(false);
   }
@@ -171,15 +192,18 @@ function ChatPage() {
   // ── send ─────────────────────────────────────────────────────────────────────
   async function sendMessage(text: string) {
     const trimmed = text.trim();
-    if ((!trimmed && !pendingImage) || streaming) return;
+    if ((!trimmed && !pendingMedia) || streaming || extractingMedia) return;
 
     setApiError(null);
 
+    const media = pendingMedia;
     const userMsg: ChatMessage = {
       id: nextId.current++,
       role: "user",
-      text: trimmed || "(image)",
-      image: pendingImage ?? undefined,
+      text: trimmed || (media?.kind === "video" ? "(video)" : "(image)"),
+      image: media?.kind === "image" ? media.previewUrl : undefined,
+      video: media?.kind === "video" ? media.previewUrl : undefined,
+      frames: media?.frames,
       ts: new Date(),
     };
 
@@ -191,7 +215,7 @@ function ChatPage() {
     }));
 
     setInput("");
-    setPendingImage(null);
+    setPendingMedia(null);
     if (inputRef.current) inputRef.current.style.height = "auto";
 
     // Placeholder AI message for streaming into
@@ -289,13 +313,27 @@ function ChatPage() {
     e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
   }
 
-  function handleImagePick(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleMediaPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => setPendingImage(ev.target?.result as string);
-    reader.readAsDataURL(file);
     e.target.value = "";
+    if (!file) return;
+
+    setApiError(null);
+    setExtractingMedia(true);
+    try {
+      if (file.type.startsWith("video/")) {
+        const { previewUrl, frames } = await extractVideoFrames(file, 4);
+        setPendingMedia({ kind: "video", previewUrl, frames });
+      } else {
+        const compressed = await compressImage(file);
+        setPendingMedia({ kind: "image", previewUrl: compressed, frames: [compressed] });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not load file";
+      setApiError(msg);
+    } finally {
+      setExtractingMedia(false);
+    }
   }
 
   // ── render ───────────────────────────────────────────────────────────────────
@@ -303,68 +341,90 @@ function ChatPage() {
     <div className="min-h-dvh bg-background font-sans text-foreground">
       <div className="relative mx-auto flex min-h-dvh max-w-[420px] flex-col bg-linear-to-b from-surface to-background">
 
-        {/* sidebar overlay */}
-        {sidebarOpen && (
-          <div className="absolute inset-0 z-40 bg-primary/20 backdrop-blur-[2px]" onClick={() => setSidebarOpen(false)} />
-        )}
-
-        {/* sidebar */}
-        <aside className={`absolute top-0 left-0 z-50 flex h-full w-[280px] flex-col bg-card shadow-[4px_0_24px_-4px_oklch(0.3_0.06_160/0.18)] transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}>
-          <div className="flex items-center justify-between px-4 pt-5 pb-3">
-            <span className="font-display text-[16px] font-bold text-primary">Conversations</span>
-            <button onClick={() => setSidebarOpen(false)} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted/50">
-              <X className="size-4" />
-            </button>
-          </div>
-
-          <div className="px-3 pb-2">
-            <button
-              onClick={startNew}
-              className="flex w-full items-center gap-2 rounded-2xl border border-body/20 bg-background px-3 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-body/5 active:scale-[0.98]"
-            >
-              <Plus className="size-4 text-body" />
-              New conversation
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto px-3 pb-4" style={{ scrollbarWidth: "none" }}>
-            {conversations.map(c => (
-              <div key={c.id} className="group relative mb-1">
-                <button
-                  onClick={() => switchTo(c.id)}
-                  className={`w-full rounded-2xl px-3 py-2.5 text-left transition-colors ${c.id === activeId ? "bg-primary/8 text-primary" : "text-foreground hover:bg-muted/50"}`}
-                >
-                  <p className="truncate text-[13px] font-medium leading-snug">{c.title}</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {c.messages.length} message{c.messages.length !== 1 ? "s" : ""} · {c.createdAt.toLocaleDateString([], { month: "short", day: "numeric" })}
-                  </p>
-                </button>
-                <button
-                  onClick={() => deleteConvo(c.id)}
-                  aria-label="Delete conversation"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 grid size-7 place-items-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-urgent/10 hover:text-urgent group-hover:opacity-100"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
+        {/* full-screen recent chats takeover */}
+        {recentOpen && (
+          <div className="fixed inset-0 z-50 flex flex-col bg-background">
+            <div className="mx-auto flex h-full w-full max-w-[420px] flex-col">
+              <div className="flex items-center justify-between border-b border-body/10 px-4 pt-5 pb-3">
+                <span className="font-display text-[17px] font-bold text-primary">Recent Chats</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={startNew}
+                    aria-label="New chat"
+                    className="grid size-9 place-items-center rounded-full bg-card text-primary shadow-soft transition-colors hover:bg-muted/60"
+                  >
+                    <SquarePen className="size-4" />
+                  </button>
+                  <button
+                    onClick={() => setRecentOpen(false)}
+                    aria-label="Close recent chats"
+                    className="grid size-9 place-items-center rounded-full bg-card text-primary shadow-soft transition-colors hover:bg-muted/60"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
               </div>
-            ))}
+
+              <div className="flex-1 overflow-y-auto px-3 py-3" style={{ scrollbarWidth: "none" }}>
+                {conversations.map(c => (
+                  <div key={c.id} className="group relative mb-1.5">
+                    <button
+                      onClick={() => switchTo(c.id)}
+                      className={`w-full rounded-2xl px-3.5 py-3 pr-11 text-left transition-colors ${c.id === activeId ? "bg-primary/10 text-primary" : "bg-card/60 text-foreground hover:bg-card"}`}
+                    >
+                      <p className="truncate text-[14px] font-medium leading-snug">{c.title}</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        {c.messages.length} message{c.messages.length !== 1 ? "s" : ""} · {c.createdAt.toLocaleDateString([], { month: "short", day: "numeric" })}
+                      </p>
+                    </button>
+                    <button
+                      onClick={() => deleteConvo(c.id)}
+                      aria-label="Delete conversation"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-urgent/10 hover:text-urgent"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-body/10 px-4 py-3">
+                <Link
+                  to="/signup"
+                  onClick={() => setRecentOpen(false)}
+                  className="flex w-full items-center justify-center rounded-2xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                  Sign up / Account
+                </Link>
+              </div>
+            </div>
           </div>
-        </aside>
+        )}
 
         {/* header */}
         <header className="sticky top-0 z-30 flex items-center gap-3 bg-surface/90 px-4 pt-5 pb-3 backdrop-blur-sm">
           <Link to="/" aria-label="Go back" className="grid size-9 shrink-0 place-items-center rounded-full bg-card/70 text-primary">
             <ArrowLeft className="size-5" />
           </Link>
-          <button onClick={() => setSidebarOpen(o => !o)} aria-label="Toggle history" className="grid size-9 shrink-0 place-items-center rounded-full bg-card/70 text-primary">
-            {sidebarOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
-          </button>
           <div className="flex-1 min-w-0">
-            <p className="truncate text-[13px] font-semibold text-primary">{active.title}</p>
-            <p className="text-[10px] text-muted-foreground leading-none mt-0.5">Fish-care AI</p>
+            <p className="truncate text-[15px] font-bold text-primary">Fish Doctor</p>
+            {active.title !== "New conversation" && (
+              <p className="truncate text-[11px] text-muted-foreground leading-none mt-0.5">{active.title}</p>
+            )}
           </div>
-          <button onClick={startNew} aria-label="New chat" className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground">
-            <Plus className="size-3.5" />New chat
+          <button
+            onClick={startNew}
+            aria-label="New chat"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-card/80 text-primary transition-colors hover:bg-card"
+          >
+            <SquarePen className="size-[18px]" />
+          </button>
+          <button
+            onClick={() => setRecentOpen(true)}
+            aria-label="Recent chats"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-card/80 text-primary transition-colors hover:bg-card"
+          >
+            <History className="size-[18px]" />
           </button>
         </header>
 
@@ -426,38 +486,67 @@ function ChatPage() {
 
         {/* input bar */}
         <div className="sticky bottom-0 z-30 bg-background/80 px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-2 backdrop-blur-sm">
-          {pendingImage && (
-            <div className="relative mb-2 inline-block">
-              <img src={pendingImage} alt="Upload preview" className="h-20 w-20 rounded-2xl object-cover shadow-soft" />
-              <button onClick={() => setPendingImage(null)} aria-label="Remove image"
-                className="absolute -right-2 -top-2 grid size-5 place-items-center rounded-full bg-urgent text-white shadow">
-                <X className="size-3" />
-              </button>
+          {(pendingMedia || extractingMedia) && (
+            <div className="mb-2 flex items-center justify-start">
+              {extractingMedia ? (
+                <div className="grid h-14 w-14 place-items-center rounded-xl border border-body/15 bg-card shadow-soft">
+                  <TypingDots />
+                </div>
+              ) : pendingMedia && (
+                <div className="relative inline-block">
+                  {pendingMedia.kind === "video" ? (
+                    <div className="relative h-14 w-14 overflow-hidden rounded-xl bg-black shadow-soft">
+                      <video
+                        src={pendingMedia.previewUrl}
+                        muted
+                        playsInline
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25 text-white">
+                        <Play className="size-4 fill-white" />
+                      </span>
+                    </div>
+                  ) : (
+                    <img
+                      src={pendingMedia.previewUrl}
+                      alt=""
+                      className="h-14 w-14 rounded-xl object-cover shadow-soft"
+                    />
+                  )}
+                  <button
+                    onClick={() => setPendingMedia(null)}
+                    aria-label="Remove media"
+                    className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-urgent text-white shadow"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
           <div className="flex items-end gap-2 rounded-3xl border border-body/15 bg-card px-3 py-2.5 shadow-soft">
-            <button onClick={() => fileRef.current?.click()} aria-label="Upload image"
+            <button onClick={() => fileRef.current?.click()} aria-label="Add photo or video"
               className="mb-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted/60 text-muted-foreground transition-colors hover:bg-mind/15 hover:text-mind">
-              <ImageIcon className="size-4" />
+              <Plus className="size-4" />
             </button>
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImagePick} />
+            <input ref={fileRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleMediaPick} />
 
             <textarea
               ref={inputRef} rows={1} value={input} onChange={autoResize} onKeyDown={handleKey}
-              placeholder="Ask about your pond…" disabled={streaming}
+              placeholder="Ask Fish Doctor…" disabled={streaming}
               className="flex-1 resize-none bg-transparent text-sm leading-relaxed text-primary outline-none placeholder:text-muted-foreground disabled:opacity-50"
               style={{ maxHeight: 120 }}
             />
 
             <button onClick={() => void sendMessage(input)}
-              disabled={(!input.trim() && !pendingImage) || streaming} aria-label="Send"
+              disabled={(!input.trim() && !pendingMedia) || streaming || extractingMedia} aria-label="Send"
               className="mb-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105 active:scale-95 disabled:opacity-40">
               <Send className="size-3.5" />
             </button>
           </div>
           <p className="mt-1 text-center text-[10px] text-muted-foreground">
-            AI responses are for guidance only — not veterinary advice.
+            Fish Doctor is for guidance only — not veterinary advice.
           </p>
         </div>
 
@@ -497,13 +586,17 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   }
 
   if (!isAi) {
+    const showText = message.text && message.text !== "(image)" && message.text !== "(video)";
     return (
       <div className="flex justify-end">
         <div className="max-w-[78%] rounded-[22px] bg-primary px-4 py-2.5 text-primary-foreground shadow-soft">
           {message.image && (
-            <img src={message.image} alt="Uploaded" className="mb-2 max-h-48 w-full rounded-2xl object-cover" />
+            <img src={message.image} alt="" className={`${showText ? "mb-2 " : ""}max-h-48 w-full rounded-2xl object-cover`} />
           )}
-          {message.text !== "(image)" && message.text.split("\n").map((line, i) => (
+          {message.video && (
+            <video src={message.video} controls playsInline className={`${showText ? "mb-2 " : ""}max-h-48 w-full rounded-2xl bg-black object-cover`} />
+          )}
+          {showText && message.text.split("\n").map((line, i) => (
             <p key={i} className={`text-[15px] leading-relaxed${i > 0 ? " mt-1" : ""}`}>{line}</p>
           ))}
         </div>
