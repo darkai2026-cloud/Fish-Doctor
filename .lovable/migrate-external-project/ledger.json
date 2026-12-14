@@ -18,10 +18,10 @@
     },
     {
       "capability": "pond image",
-      "source": "src/assets/fish-pond.png.asset.json",
-      "outcome": "preserve",
-      "status": "blocked",
-      "next_action": "Requires original image file or accessible source asset; download returned 401"
+      "source": "Generated morning, afternoon, sunset, evening and night pond scenes",
+      "outcome": "replace per user request",
+      "status": "verified",
+      "next_action": "None; all daylight and rainy variants checked in browser"
     },
     {
       "capability": "profile image",

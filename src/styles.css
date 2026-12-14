@@ -172,14 +172,15 @@
 
 /* The scenic card changes with local daylight and weather, without animation. */
 .pond-weather { min-height: 220px; }
+.pond-weather img { object-position: 60% center; }
 .weather-shade { background: linear-gradient(90deg, oklch(0.22 0.05 210 / .78), oklch(0.3 0.03 210 / .12)); }
-.pond-weather--morning img { filter: sepia(.12) saturate(.9); }
+.pond-weather--morning img { filter: saturate(.95); }
 .pond-weather--afternoon img { filter: saturate(1.12); }
-.pond-weather--sunset img { filter: sepia(.55) saturate(1.5) brightness(.8); }
+.pond-weather--sunset img { filter: saturate(1.08); }
 .pond-weather--sunset .weather-shade { background: linear-gradient(90deg, oklch(0.25 0.08 35 / .8), oklch(0.6 0.18 45 / .25)); }
-.pond-weather--evening img { filter: brightness(.6) saturate(.65); }
-.pond-weather--night img { filter: brightness(.3) saturate(.4); }
+.pond-weather--evening img { filter: brightness(.9); }
+.pond-weather--night img { filter: brightness(.9); }
 .pond-weather--night .weather-shade { background: linear-gradient(90deg, oklch(0.2 0.04 260 / .75), oklch(0.22 0.06 260 / .35)); }
-.pond-weather--rain img { filter: grayscale(.6) brightness(.58); }
+.pond-weather--rain img { filter: grayscale(.55) brightness(.7); }
 .pond-weather--rain .weather-shade { background: repeating-linear-gradient(110deg, transparent 0 15px, oklch(0.98 0 0 / .09) 16px 17px, transparent 18px 30px), linear-gradient(90deg, oklch(0.23 0.04 235 / .85), oklch(0.35 0.04 235 / .3)); }
-.pond-weather--rain.pond-weather--night img { filter: grayscale(.6) brightness(.25); }
+.pond-weather--rain.pond-weather--night img { filter: grayscale(.55) brightness(.7); }

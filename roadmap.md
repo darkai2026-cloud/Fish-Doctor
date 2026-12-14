@@ -1,5 +1,5 @@
 # Current tasks
-- [x] Import repository home screen, styling, and feeding rules.
-- [x] Verify preview on desktop/mobile, feeding/weather interactions, and all 11 source tests.
-- [x] Keep the source appearance unchanged; remove the added substitute background.
-- [ ] Restore original pond image — blocked because the source asset requires access; original file is needed.
+- [x] Replace the blank weather card with daylight-aware pond imagery and rain styling.
+- [x] Remove fish details, weather preview controls, and the weather footer.
+- [x] Make the pond reminder shorter and cleaner.
+- [x] Check image loading, weather states, and desktop/mobile layout.

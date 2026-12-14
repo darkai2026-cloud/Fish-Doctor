@@ -33,3 +33,5 @@ use the editor.
 - Keep the imported home screen in `src/routes/index.tsx` and pure care calculations in `src/lib/fish-care.ts` with tests beside the existing tests, preserving the source experience within TanStack Start.
 - Keep source dependency versions out of framework configuration; retain target TanStack pins for platform compatibility.
 - Import binary media through project-owned asset pointers; foreign project pointers cannot resolve here.
+
+- Select pond scenery by the existing local-time period and apply rain treatment from forecast conditions, keeping weather preview controls out of the public screen.
