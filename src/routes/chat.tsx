@@ -183,13 +183,11 @@ function ChatPage() {
       ts: new Date(),
     };
 
-    // Snapshot current messages + add user message
-    let currentMessages: ChatMessage[] = [];
+    // Snapshot current messages + add user message synchronously
+    const currentMessages = [...active.messages, userMsg];
     setConversations(prev => prev.map(c => {
       if (c.id !== activeId) return c;
-      const msgs = [...c.messages, userMsg];
-      currentMessages = msgs;
-      return { ...c, messages: msgs, title: titleFromMessages(msgs) };
+      return { ...c, messages: currentMessages, title: titleFromMessages(currentMessages) };
     }));
 
     setInput("");
@@ -205,7 +203,7 @@ function ChatPage() {
     setStreaming(true);
 
     try {
-      const apiMessages = buildApiMessages([...currentMessages]);
+      const apiMessages = buildApiMessages(currentMessages);
       const text = await chatComplete({ data: { messages: apiMessages } });
 
       setConversations(prev => prev.map(c => {

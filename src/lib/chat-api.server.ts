@@ -34,6 +34,9 @@ export const chatComplete = createServerFn({ method: "POST" })
       if (Array.isArray(m.content)) return m.content.length > 0;
       return false;
     });
+    if (safeMessages.length === 0) {
+      throw new Error("Please enter a message before sending.");
+    }
 
     const body = JSON.stringify({
       model: TOGETHER_MODEL,
@@ -42,7 +45,7 @@ export const chatComplete = createServerFn({ method: "POST" })
         ...safeMessages,
       ],
       stream: true,
-      max_tokens: 1024,
+      max_tokens: 4096,
       temperature: 0.7,
     });
 
@@ -53,6 +56,7 @@ export const chatComplete = createServerFn({ method: "POST" })
         "Content-Type": "application/json",
         Accept: "text/event-stream",
       },
+      signal: AbortSignal.timeout(60000),
       body,
     });
 
