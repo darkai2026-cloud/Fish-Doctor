@@ -76,9 +76,16 @@ export const Route = createFileRoute("/api/chat")({
         }
 
         if (apiKey) {
-          for (let i = 0; i < TOGETHER_FALLBACK_MODELS.length; i++) {
-            const model = TOGETHER_FALLBACK_MODELS[i]!;
-            const payloadMessages = i === 0 ? safeMessages : stripImagesForTextFallback(safeMessages);
+          const attempts: Array<{ model: string; maxTokens: number; stripImages: boolean }> = [
+            { model: TOGETHER_FALLBACK_MODELS[0]!, maxTokens: 512, stripImages: false },
+            { model: TOGETHER_FALLBACK_MODELS[0]!, maxTokens: 256, stripImages: false },
+            { model: TOGETHER_FALLBACK_MODELS[0]!, maxTokens: 128, stripImages: false },
+            { model: TOGETHER_FALLBACK_MODELS[1]!, maxTokens: 256, stripImages: true },
+            { model: TOGETHER_FALLBACK_MODELS[2]!, maxTokens: 256, stripImages: true },
+          ];
+
+          for (const { model, maxTokens, stripImages } of attempts) {
+            const payloadMessages = stripImages ? stripImagesForTextFallback(safeMessages) : safeMessages;
             try {
               const upstream = await fetch(`${TOGETHER_BASE}/chat/completions`, {
                 method: "POST",
@@ -95,7 +102,7 @@ export const Route = createFileRoute("/api/chat")({
                     ...payloadMessages,
                   ],
                   stream: true,
-                  max_tokens: 2048,
+                  max_tokens: maxTokens,
                   temperature: 0.7,
                   chat_template_kwargs: { enable_thinking: false },
                 }),
@@ -112,7 +119,7 @@ export const Route = createFileRoute("/api/chat")({
                 });
               }
 
-              console.warn(`Model ${model} returned ${upstream.status}, trying next fallback...`);
+              console.warn(`Model ${model} (max_tokens=${maxTokens}) returned ${upstream.status}, trying next...`);
             } catch (err) {
               console.warn(`Model ${model} failed:`, err);
             }
