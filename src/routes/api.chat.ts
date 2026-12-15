@@ -123,7 +123,7 @@ export const Route = createFileRoute("/api/chat")({
                   ...payloadMessages,
                 ],
                 stream: true,
-                max_tokens: 1024,
+                max_tokens: 2000,
                 temperature: 0.7,
               }),
             });

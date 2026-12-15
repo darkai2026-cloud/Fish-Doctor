@@ -627,9 +627,6 @@ function ChatPage() {
               <Send className="size-3.5" />
             </button>
           </div>
-          <p className="mt-1 text-center text-[10px] text-muted-foreground">
-            Fish Doctor is for guidance only — not veterinary advice.
-          </p>
         </div>
 
       </div>

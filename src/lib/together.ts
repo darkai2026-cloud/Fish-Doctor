@@ -1,12 +1,12 @@
 export const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
 
-// Vision-capable model for image/video diagnosis
-export const VISION_MODEL = "google/gemini-flash-1.5";
-// Text fallback models (cheapest/fastest on OpenRouter)
+// Vision-capable free model (supports images)
+export const VISION_MODEL = "nvidia/nemotron-3.5-super-vl:free";
+// Text fallback models
 export const TEXT_MODELS = [
-  "google/gemini-flash-1.5",
-  "meta-llama/llama-3.1-8b-instruct:free",
-  "mistralai/mistral-7b-instruct:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+  "nvidia/nemotron-3.5-lightning:free",
+  "liquid/lfm-3-1.7b:free",
 ];
 
 // Keep old exports so existing imports don't break
