@@ -1,8 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Camera, Home, MessageCircle, Pencil, Settings, ShoppingBag, Store, Trash2, X,
-} from "lucide-react";
+import { Camera, Home, MessageCircle, Pencil, Settings, ShoppingBag, Store, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/media-utils";
 import { loadAuthUser, loadFarmProfile, type AuthUser } from "@/lib/farm-profile";
@@ -28,22 +26,31 @@ const nav = [
 
 const CURRENCIES = [
   { code: "GHS", symbol: "GH₵", label: "Cedis" },
-  { code: "USD", symbol: "$",   label: "US Dollar" },
-  { code: "GBP", symbol: "£",   label: "Pounds" },
-  { code: "EUR", symbol: "€",   label: "Euro" },
+  { code: "USD", symbol: "$",   label: "USD" },
+  { code: "GBP", symbol: "£",   label: "GBP" },
+  { code: "EUR", symbol: "€",   label: "EUR" },
   { code: "NGN", symbol: "₦",   label: "Naira" },
 ];
 
-/** Format a stored price string nicely, e.g. "GH₵ 120" → "GH₵ 120" */
 export function formatPrice(raw: string): { symbol: string; amount: string } {
   for (const c of CURRENCIES) {
     if (raw.startsWith(c.symbol)) {
       return { symbol: c.symbol, amount: raw.slice(c.symbol.length).trim() };
     }
   }
-  // Fallback: treat whole string as amount with no symbol
   return { symbol: "", amount: raw };
 }
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <label className="block text-xs font-medium text-gray-500">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+const inputCls = "w-full border-b border-gray-200 bg-transparent py-2 text-sm text-gray-900 outline-none focus:border-gray-500 placeholder:text-gray-300";
 
 function SellPage() {
   const navigate = useNavigate();
@@ -78,10 +85,7 @@ function SellPage() {
 
   useEffect(() => {
     const auth = loadAuthUser();
-    if (!auth) {
-      void navigate({ to: "/signup", replace: true });
-      return;
-    }
+    if (!auth) { void navigate({ to: "/signup", replace: true }); return; }
     setUser(auth);
     const farm = loadFarmProfile();
     setSellerName(farm?.farmName?.trim() || auth.name || "Fish Keeper");
@@ -91,11 +95,7 @@ function SellPage() {
   async function handleImagePick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
-    if (files.length === 0) return;
-    if (images.length >= 1) {
-      toast.error("Maximum 1 image per product.");
-      return;
-    }
+    if (!files.length || images.length >= 1) return;
     try {
       const compressed = await Promise.all(files.slice(0, 1).map(f => compressImage(f, 900)));
       setImages(prev => [...prev, ...compressed].slice(0, 1));
@@ -105,23 +105,15 @@ function SellPage() {
   }
 
   function resetForm() {
-    setEditingId(null);
-    setName("");
-    setCurrency(CURRENCIES[0]!.symbol);
-    setAmount("");
-    setDescription("");
-    setPhone("");
-    setImages([]);
+    setEditingId(null); setName(""); setCurrency(CURRENCIES[0]!.symbol);
+    setAmount(""); setDescription(""); setPhone(""); setImages([]);
   }
 
   function startEdit(item: ProductItem) {
-    setEditingId(item.id);
-    setName(item.name);
+    setEditingId(item.id); setName(item.name);
     const { symbol, amount: amt } = formatPrice(item.price);
-    setCurrency(symbol || CURRENCIES[0]!.symbol);
-    setAmount(amt);
-    setDescription(item.description);
-    setPhone(item.phone ?? "");
+    setCurrency(symbol || CURRENCIES[0]!.symbol); setAmount(amt);
+    setDescription(item.description); setPhone(item.phone ?? "");
     setImages(item.images);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -129,274 +121,201 @@ function SellPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
-    if (!name.trim() || !amount.trim()) {
-      toast.error("Please enter a product name and price.");
-      return;
-    }
-    if (images.length === 0) {
-      toast.error("Please upload a product image.");
-      return;
-    }
-    if (!phone.trim()) {
-      toast.error("Please enter your WhatsApp number.");
-      return;
-    }
-
-    const price = `${currency} ${amount.trim()}`;
+    if (!name.trim() || !amount.trim()) { toast.error("Name and price required."); return; }
+    if (!images.length) { toast.error("Add a photo."); return; }
+    if (!phone.trim()) { toast.error("Add your WhatsApp number."); return; }
 
     setSaving(true);
     try {
-      const method = editingId ? "PUT" : "POST";
       const res = await fetch("/api/products", {
-        method,
+        method: editingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: editingId ?? undefined,
-          sellerId: user.id,
-          sellerName,
+          sellerId: user.id, sellerName,
           name: name.trim(),
-          price,
+          price: `${currency} ${amount.trim()}`,
           description: description.trim(),
-          phone: phone.trim(),
-          images,
+          phone: phone.trim(), images,
         }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string; product?: ProductItem };
-      if (!res.ok || !data.product) {
-        toast.error(data.error ?? "Failed to save product.");
-        return;
-      }
-
+      if (!res.ok || !data.product) { toast.error(data.error ?? "Failed to save."); return; }
       if (editingId) {
         setListings(prev => prev.map(p => (p.id === editingId ? data.product! : p)));
-        toast.success("Product updated!");
+        toast.success("Updated!");
       } else {
         setListings(prev => [data.product!, ...prev]);
-        toast.success("Listed in Shop!");
+        toast.success("Posted!");
       }
       resetForm();
-    } catch {
-      toast.error("Could not save product.");
-    } finally {
-      setSaving(false);
-    }
+    } catch { toast.error("Could not save."); }
+    finally { setSaving(false); }
   }
 
   async function handleDelete(id: string) {
     if (!user) return;
     try {
-      const res = await fetch(
-        `/api/products?id=${encodeURIComponent(id)}&sellerId=${encodeURIComponent(user.id)}`,
-        { method: "DELETE" }
-      );
-      if (!res.ok) {
-        toast.error("Could not delete product.");
-        return;
-      }
+      const res = await fetch(`/api/products?id=${encodeURIComponent(id)}&sellerId=${encodeURIComponent(user.id)}`, { method: "DELETE" });
+      if (!res.ok) { toast.error("Could not delete."); return; }
       setListings(prev => prev.filter(p => p.id !== id));
       if (editingId === id) resetForm();
-      toast.success("Product deleted.");
-    } catch {
-      toast.error("Could not delete product.");
-    }
+      toast.success("Deleted.");
+    } catch { toast.error("Could not delete."); }
   }
 
   return (
-    <div className="min-h-dvh bg-background font-sans text-foreground">
-      <div className="mx-auto min-h-dvh max-w-[420px] bg-linear-to-b from-surface to-background">
-        <main className="px-4 pt-5 pb-[calc(96px+env(safe-area-inset-bottom))]">
-          <header className="flex items-center justify-between">
-            <h1 className="font-display text-xl font-bold text-primary">
-              {editingId ? "Edit Product" : "Sell a Product"}
+    <div className="min-h-dvh bg-white font-sans text-gray-900">
+      <div className="mx-auto min-h-dvh max-w-[420px]">
+        <main className="px-5 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))]">
+
+          {/* Header */}
+          <div className="flex items-center justify-between mb-6">
+            <h1 className="text-lg font-bold text-gray-900">
+              {editingId ? "Edit listing" : "New listing"}
             </h1>
             {editingId && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="text-xs font-semibold text-muted-foreground hover:text-primary"
-              >
-                Cancel edit
+              <button type="button" onClick={resetForm} className="text-xs text-gray-400 hover:text-gray-600">
+                Cancel
               </button>
             )}
-          </header>
+          </div>
 
-          <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
+          <form onSubmit={handleSubmit} className="space-y-5">
+
             {/* Photo */}
             <div>
-              <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Photo</span>
-              <div className="flex items-center gap-2.5">
-                {images.map((src, idx) => (
-                  <div key={idx} className="relative h-20 w-20 overflow-hidden rounded-2xl border border-body/15">
-                    <img src={src} alt="" className="h-full w-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setImages(prev => prev.filter((_, i) => i !== idx))}
-                      aria-label="Remove image"
-                      className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-urgent text-white shadow"
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </div>
-                ))}
-                {images.length < 1 && (
+              <p className="text-xs font-medium text-gray-500 mb-2">Photo</p>
+              {images[0] ? (
+                <div className="relative w-full h-44 rounded-xl overflow-hidden bg-gray-100">
+                  <img src={images[0]} alt="" className="w-full h-full object-cover" />
                   <button
                     type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-body/25 bg-background text-[11px] font-medium text-primary hover:bg-muted/40"
+                    onClick={() => setImages([])}
+                    aria-label="Remove photo"
+                    className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-black/50 text-white"
                   >
-                    <Camera className="size-5 text-mind" />
-                    Add photo
+                    <X className="size-3.5" />
                   </button>
-                )}
-              </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="flex w-full h-32 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 text-gray-400 hover:bg-gray-100"
+                >
+                  <Camera className="size-6" />
+                  <span className="text-xs">Tap to add photo</span>
+                </button>
+              )}
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImagePick} />
             </div>
 
-            {/* Product name */}
-            <div>
-              <label htmlFor="sell-name" className="mb-1 block text-xs font-medium text-muted-foreground">
-                Product name
-              </label>
+            {/* Name */}
+            <Field label="Product name">
               <input
-                id="sell-name"
-                type="text"
-                required
-                value={name}
+                type="text" required value={name}
                 onChange={e => setName(e.target.value)}
                 placeholder="e.g. Fresh Tilapia (1 kg)"
-                className="w-full rounded-2xl border border-body/15 bg-background px-3.5 py-2.5 text-sm text-primary outline-none focus:border-primary"
+                className={inputCls}
               />
-            </div>
+            </Field>
 
-            {/* Price: currency selector + amount */}
-            <div>
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">Price</span>
-              <div className="flex gap-2">
+            {/* Price */}
+            <Field label="Price">
+              <div className="flex items-end gap-3">
                 <select
                   value={currency}
                   onChange={e => setCurrency(e.target.value)}
-                  aria-label="Currency"
-                  className="shrink-0 rounded-2xl border border-body/15 bg-background px-3 py-2.5 text-sm font-semibold text-primary outline-none focus:border-primary"
+                  className="border-b border-gray-200 bg-transparent py-2 text-sm font-semibold text-gray-700 outline-none focus:border-gray-500"
                 >
                   {CURRENCIES.map(c => (
-                    <option key={c.code} value={c.symbol}>
-                      {c.symbol} — {c.label}
-                    </option>
+                    <option key={c.code} value={c.symbol}>{c.symbol} {c.label}</option>
                   ))}
                 </select>
                 <input
-                  id="sell-amount"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="any"
-                  required
-                  value={amount}
-                  onChange={e => setAmount(e.target.value)}
+                  type="number" inputMode="decimal" min="0" step="any" required
+                  value={amount} onChange={e => setAmount(e.target.value)}
                   placeholder="0.00"
-                  className="min-w-0 flex-1 rounded-2xl border border-body/15 bg-background px-3.5 py-2.5 text-sm text-primary outline-none focus:border-primary"
+                  className={`${inputCls} flex-1`}
                 />
               </div>
-            </div>
+            </Field>
 
             {/* Description */}
-            <div>
-              <label htmlFor="sell-desc" className="mb-1 block text-xs font-medium text-muted-foreground">
-                Description
-              </label>
+            <Field label="Description (optional)">
               <textarea
-                id="sell-desc"
-                rows={3}
-                value={description}
+                rows={2} value={description}
                 onChange={e => setDescription(e.target.value)}
-                placeholder="Size, quantity, pickup/delivery location…"
-                className="w-full resize-none rounded-2xl border border-body/15 bg-background px-3.5 py-2.5 text-sm text-primary outline-none focus:border-primary"
+                placeholder="Size, quantity, location…"
+                className={`${inputCls} resize-none`}
               />
-            </div>
+            </Field>
 
             {/* WhatsApp */}
-            <div>
-              <label htmlFor="sell-phone" className="mb-1 block text-xs font-medium text-muted-foreground">
-                WhatsApp number <span className="text-urgent">*</span>
-              </label>
+            <Field label="WhatsApp number">
               <input
-                id="sell-phone"
-                type="tel"
-                required
-                value={phone}
+                type="tel" required value={phone}
                 onChange={e => setPhone(e.target.value)}
                 placeholder="e.g. 0244123456"
-                className="w-full rounded-2xl border border-body/15 bg-background px-3.5 py-2.5 text-sm text-primary outline-none focus:border-primary"
+                className={inputCls}
               />
-              <p className="mt-1 text-[10px] text-muted-foreground">
-                Buyers will contact you directly on WhatsApp.
-              </p>
-            </div>
+              <p className="text-[10px] text-gray-400 mt-1">Buyers will message you here.</p>
+            </Field>
 
             <button
-              type="submit"
-              disabled={saving}
-              className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-soft transition-transform active:scale-[0.99] disabled:opacity-50"
+              type="submit" disabled={saving}
+              className="w-full rounded-xl bg-gray-900 py-3 text-sm font-semibold text-white active:opacity-80 disabled:opacity-40"
             >
-              {saving ? "Saving…" : editingId ? "Save Changes" : "Post to Shop"}
+              {saving ? "Saving…" : editingId ? "Save changes" : "Post listing"}
             </button>
           </form>
 
-          {/* My posted listings */}
-          <section className="mt-6">
-            <h2 className="font-display text-base font-bold text-primary">
-              My Listings ({listings.length})
+          {/* My listings */}
+          <section className="mt-8">
+            <h2 className="text-sm font-semibold text-gray-500 mb-3">
+              My listings {listings.length > 0 && `(${listings.length})`}
             </h2>
 
             {loadingList ? (
-              <p className="mt-3 text-xs text-muted-foreground">Loading your listings…</p>
+              <p className="text-xs text-gray-400">Loading…</p>
             ) : listings.length === 0 ? (
-              <p className="mt-3 rounded-2xl border border-body/10 bg-card/60 p-4 text-center text-xs text-muted-foreground">
-                You haven't posted any products yet.
-              </p>
+              <p className="text-xs text-gray-400">Nothing posted yet.</p>
             ) : (
-              <div className="mt-3 space-y-3">
+              <ul className="divide-y divide-gray-100">
                 {listings.map(item => {
                   const { symbol, amount: amt } = formatPrice(item.price);
                   return (
-                    <div
-                      key={item.id}
-                      className="flex gap-3 rounded-3xl border border-body/15 bg-card p-3 shadow-soft"
-                    >
-                      {item.images[0] && (
-                        <img src={item.images[0]} alt={item.name} className="size-20 shrink-0 rounded-2xl object-cover" />
+                    <li key={item.id} className="flex items-center gap-3 py-3">
+                      {item.images[0] ? (
+                        <img src={item.images[0]} alt={item.name} className="size-12 shrink-0 rounded-lg object-cover" />
+                      ) : (
+                        <div className="size-12 shrink-0 rounded-lg bg-gray-100" />
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="truncate text-sm font-bold text-primary">{item.name}</p>
-                          <span className="shrink-0 rounded-full bg-mind/15 px-2.5 py-0.5 text-xs font-semibold text-mind">
-                            {symbol && <span className="opacity-70">{symbol} </span>}{amt}
-                          </span>
-                        </div>
-                        {item.description && (
-                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
-                        )}
-                        <div className="mt-2.5 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => startEdit(item)}
-                            className="flex items-center gap-1 rounded-full bg-background px-3 py-1 text-[11px] font-semibold text-primary hover:bg-muted/60"
-                          >
-                            <Pencil className="size-3" /> Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDelete(item.id)}
-                            className="flex items-center gap-1 rounded-full bg-urgent/10 px-3 py-1 text-[11px] font-semibold text-urgent hover:bg-urgent/15"
-                          >
-                            <Trash2 className="size-3" /> Delete
-                          </button>
-                        </div>
+                        <p className="truncate text-sm font-semibold text-gray-900">{item.name}</p>
+                        <p className="text-xs text-gray-500">{symbol}{amt}</p>
                       </div>
-                    </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button" onClick={() => startEdit(item)}
+                          className="grid size-7 place-items-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200"
+                          aria-label="Edit"
+                        >
+                          <Pencil className="size-3.5" />
+                        </button>
+                        <button
+                          type="button" onClick={() => void handleDelete(item.id)}
+                          className="grid size-7 place-items-center rounded-full bg-red-50 text-red-400 hover:bg-red-100"
+                          aria-label="Delete"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
           </section>
         </main>
@@ -409,8 +328,7 @@ function SellPage() {
             const active = label === "Sell";
             return (
               <Link
-                key={label}
-                to={to}
+                key={label} to={to}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-10 flex-col items-center justify-center gap-1 text-[10px] ${active ? "text-primary-foreground" : "text-primary-foreground/55"}`}
               >
