@@ -26,6 +26,25 @@ const nav = [
   { label: "Settings", Icon: Settings, to: "/settings" },
 ];
 
+const CURRENCIES = [
+  { code: "GHS", symbol: "GH₵", label: "Cedis" },
+  { code: "USD", symbol: "$",   label: "US Dollar" },
+  { code: "GBP", symbol: "£",   label: "Pounds" },
+  { code: "EUR", symbol: "€",   label: "Euro" },
+  { code: "NGN", symbol: "₦",   label: "Naira" },
+];
+
+/** Format a stored price string nicely, e.g. "GH₵ 120" → "GH₵ 120" */
+export function formatPrice(raw: string): { symbol: string; amount: string } {
+  for (const c of CURRENCIES) {
+    if (raw.startsWith(c.symbol)) {
+      return { symbol: c.symbol, amount: raw.slice(c.symbol.length).trim() };
+    }
+  }
+  // Fallback: treat whole string as amount with no symbol
+  return { symbol: "", amount: raw };
+}
+
 function SellPage() {
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -37,7 +56,8 @@ function SellPage() {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
+  const [currency, setCurrency] = useState(CURRENCIES[0]!.symbol);
+  const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [phone, setPhone] = useState("");
   const [images, setImages] = useState<string[]>([]);
@@ -72,16 +92,12 @@ function SellPage() {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     if (files.length === 0) return;
-
     if (images.length >= 1) {
       toast.error("Maximum 1 image per product.");
       return;
     }
-
     try {
-      const compressed = await Promise.all(
-        files.slice(0, 1).map(f => compressImage(f, 900))
-      );
+      const compressed = await Promise.all(files.slice(0, 1).map(f => compressImage(f, 900)));
       setImages(prev => [...prev, ...compressed].slice(0, 1));
     } catch {
       toast.error("Could not load image.");
@@ -91,7 +107,8 @@ function SellPage() {
   function resetForm() {
     setEditingId(null);
     setName("");
-    setPrice("");
+    setCurrency(CURRENCIES[0]!.symbol);
+    setAmount("");
     setDescription("");
     setPhone("");
     setImages([]);
@@ -100,9 +117,11 @@ function SellPage() {
   function startEdit(item: ProductItem) {
     setEditingId(item.id);
     setName(item.name);
-    setPrice(item.price);
+    const { symbol, amount: amt } = formatPrice(item.price);
+    setCurrency(symbol || CURRENCIES[0]!.symbol);
+    setAmount(amt);
     setDescription(item.description);
-    setPhone((item as ProductItem & { phone?: string }).phone ?? "");
+    setPhone(item.phone ?? "");
     setImages(item.images);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -110,7 +129,7 @@ function SellPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
-    if (!name.trim() || !price.trim()) {
+    if (!name.trim() || !amount.trim()) {
       toast.error("Please enter a product name and price.");
       return;
     }
@@ -123,6 +142,8 @@ function SellPage() {
       return;
     }
 
+    const price = `${currency} ${amount.trim()}`;
+
     setSaving(true);
     try {
       const method = editingId ? "PUT" : "POST";
@@ -134,7 +155,7 @@ function SellPage() {
           sellerId: user.id,
           sellerName,
           name: name.trim(),
-          price: price.trim(),
+          price,
           description: description.trim(),
           phone: phone.trim(),
           images,
@@ -200,10 +221,9 @@ function SellPage() {
           </header>
 
           <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
+            {/* Photo */}
             <div>
-              <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                Photo (1 image)
-              </span>
+              <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Photo</span>
               <div className="flex items-center gap-2.5">
                 {images.map((src, idx) => (
                   <div key={idx} className="relative h-20 w-20 overflow-hidden rounded-2xl border border-body/15">
@@ -229,15 +249,10 @@ function SellPage() {
                   </button>
                 )}
               </div>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleImagePick}
-              />
+              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImagePick} />
             </div>
 
+            {/* Product name */}
             <div>
               <label htmlFor="sell-name" className="mb-1 block text-xs font-medium text-muted-foreground">
                 Product name
@@ -248,26 +263,43 @@ function SellPage() {
                 required
                 value={name}
                 onChange={e => setName(e.target.value)}
-                placeholder="e.g. Fresh Tilapia (1kg) or Floating Fish Feed"
+                placeholder="e.g. Fresh Tilapia (1 kg)"
                 className="w-full rounded-2xl border border-body/15 bg-background px-3.5 py-2.5 text-sm text-primary outline-none focus:border-primary"
               />
             </div>
 
+            {/* Price: currency selector + amount */}
             <div>
-              <label htmlFor="sell-price" className="mb-1 block text-xs font-medium text-muted-foreground">
-                Price
-              </label>
-              <input
-                id="sell-price"
-                type="text"
-                required
-                value={price}
-                onChange={e => setPrice(e.target.value)}
-                placeholder="e.g. GH₵120"
-                className="w-full rounded-2xl border border-body/15 bg-background px-3.5 py-2.5 text-sm text-primary outline-none focus:border-primary"
-              />
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Price</span>
+              <div className="flex gap-2">
+                <select
+                  value={currency}
+                  onChange={e => setCurrency(e.target.value)}
+                  aria-label="Currency"
+                  className="shrink-0 rounded-2xl border border-body/15 bg-background px-3 py-2.5 text-sm font-semibold text-primary outline-none focus:border-primary"
+                >
+                  {CURRENCIES.map(c => (
+                    <option key={c.code} value={c.symbol}>
+                      {c.symbol} — {c.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  id="sell-amount"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  required
+                  value={amount}
+                  onChange={e => setAmount(e.target.value)}
+                  placeholder="0.00"
+                  className="min-w-0 flex-1 rounded-2xl border border-body/15 bg-background px-3.5 py-2.5 text-sm text-primary outline-none focus:border-primary"
+                />
+              </div>
             </div>
 
+            {/* Description */}
             <div>
               <label htmlFor="sell-desc" className="mb-1 block text-xs font-medium text-muted-foreground">
                 Description
@@ -282,6 +314,7 @@ function SellPage() {
               />
             </div>
 
+            {/* WhatsApp */}
             <div>
               <label htmlFor="sell-phone" className="mb-1 block text-xs font-medium text-muted-foreground">
                 WhatsApp number <span className="text-urgent">*</span>
@@ -319,53 +352,50 @@ function SellPage() {
               <p className="mt-3 text-xs text-muted-foreground">Loading your listings…</p>
             ) : listings.length === 0 ? (
               <p className="mt-3 rounded-2xl border border-body/10 bg-card/60 p-4 text-center text-xs text-muted-foreground">
-                You haven’t posted any products yet.
+                You haven't posted any products yet.
               </p>
             ) : (
               <div className="mt-3 space-y-3">
-                {listings.map(item => (
-                  <div
-                    key={item.id}
-                    className="flex gap-3 rounded-3xl border border-body/15 bg-card p-3 shadow-soft"
-                  >
-                    {item.images[0] && (
-                      <img
-                        src={item.images[0]}
-                        alt={item.name}
-                        className="size-20 shrink-0 rounded-2xl object-cover"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="truncate text-sm font-bold text-primary">{item.name}</p>
-                        <span className="shrink-0 rounded-full bg-mind/15 px-2.5 py-0.5 text-xs font-semibold text-mind">
-                          {item.price}
-                        </span>
-                      </div>
-                      {item.description && (
-                        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
+                {listings.map(item => {
+                  const { symbol, amount: amt } = formatPrice(item.price);
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex gap-3 rounded-3xl border border-body/15 bg-card p-3 shadow-soft"
+                    >
+                      {item.images[0] && (
+                        <img src={item.images[0]} alt={item.name} className="size-20 shrink-0 rounded-2xl object-cover" />
                       )}
-                      <div className="mt-2.5 flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => startEdit(item)}
-                          className="flex items-center gap-1 rounded-full bg-background px-3 py-1 text-[11px] font-semibold text-primary hover:bg-muted/60"
-                        >
-                          <Pencil className="size-3" />
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(item.id)}
-                          className="flex items-center gap-1 rounded-full bg-urgent/10 px-3 py-1 text-[11px] font-semibold text-urgent hover:bg-urgent/15"
-                        >
-                          <Trash2 className="size-3" />
-                          Delete
-                        </button>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="truncate text-sm font-bold text-primary">{item.name}</p>
+                          <span className="shrink-0 rounded-full bg-mind/15 px-2.5 py-0.5 text-xs font-semibold text-mind">
+                            {symbol && <span className="opacity-70">{symbol} </span>}{amt}
+                          </span>
+                        </div>
+                        {item.description && (
+                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
+                        )}
+                        <div className="mt-2.5 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => startEdit(item)}
+                            className="flex items-center gap-1 rounded-full bg-background px-3 py-1 text-[11px] font-semibold text-primary hover:bg-muted/60"
+                          >
+                            <Pencil className="size-3" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(item.id)}
+                            className="flex items-center gap-1 rounded-full bg-urgent/10 px-3 py-1 text-[11px] font-semibold text-urgent hover:bg-urgent/15"
+                          >
+                            <Trash2 className="size-3" /> Delete
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>

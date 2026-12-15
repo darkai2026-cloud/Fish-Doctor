@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Home, MessageCircle, Search, Settings, ShoppingBag, Store } from "lucide-react";
 import { loadAuthUser } from "@/lib/farm-profile";
 import type { ProductItem } from "@/routes/api.products";
+import { formatPrice } from "@/routes/sell";
 
 export const Route = createFileRoute("/shop")({
   head: () => ({
@@ -23,7 +24,6 @@ const nav = [
 ];
 
 function openWhatsApp(phone: string, productName: string, price: string) {
-  // Strip non-digits, ensure international format
   const digits = phone.replace(/\D/g, "");
   const number = digits.startsWith("0") ? "233" + digits.slice(1) : digits;
   const msg = encodeURIComponent(
@@ -32,50 +32,66 @@ function openWhatsApp(phone: string, productName: string, price: string) {
   window.open(`https://wa.me/${number}?text=${msg}`, "_blank", "noopener,noreferrer");
 }
 
+function PriceBadge({ raw }: { raw: string }) {
+  const { symbol, amount } = formatPrice(raw);
+  return (
+    <div className="flex items-baseline gap-0.5">
+      {symbol && (
+        <span className="text-[11px] font-semibold text-mind/70">{symbol}</span>
+      )}
+      <span className="text-base font-extrabold leading-none text-mind">{amount}</span>
+    </div>
+  );
+}
+
 function ProductCard({ item }: { item: ProductItem }) {
   const image = item.images[0];
-  const phone = (item as ProductItem & { phone?: string }).phone ?? "";
+  const phone = item.phone ?? "";
 
   return (
-    <article className="flex items-center gap-3 rounded-2xl border border-body/15 bg-card px-3 py-3 shadow-soft">
-      {/* Thumbnail */}
-      {image ? (
-        <img
-          src={image}
-          alt={item.name}
-          className="size-16 shrink-0 rounded-xl object-cover"
-        />
-      ) : (
-        <div className="size-16 shrink-0 rounded-xl bg-muted/40" />
-      )}
-
-      {/* Info */}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-1.5">
-          <h2 className="truncate text-sm font-bold text-primary leading-tight">{item.name}</h2>
-          <span className="shrink-0 rounded-full bg-mind/15 px-2.5 py-0.5 text-[11px] font-bold text-mind">
-            {item.price}
-          </span>
-        </div>
-        {item.description && (
-          <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{item.description}</p>
+    <article className="flex items-stretch gap-0 overflow-hidden rounded-2xl border border-body/10 bg-card shadow-soft">
+      {/* Left: image */}
+      <div className="relative w-[88px] shrink-0">
+        {image ? (
+          <img src={image} alt={item.name} className="h-full w-full object-cover" />
+        ) : (
+          <div className="h-full w-full bg-muted/30" />
         )}
-        <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="text-[10px] text-muted-foreground">
-            <strong className="font-semibold text-primary">{item.sellerName}</strong>
-            {" · "}
-            {new Date(item.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })}
-          </span>
+      </div>
+
+      {/* Right: content */}
+      <div className="flex flex-1 flex-col justify-between gap-1.5 px-3 py-2.5">
+        {/* Top row: name + price */}
+        <div className="flex items-start justify-between gap-2">
+          <h2 className="line-clamp-2 text-sm font-bold leading-snug text-primary flex-1">{item.name}</h2>
+          <PriceBadge raw={item.price} />
+        </div>
+
+        {/* Description */}
+        {item.description && (
+          <p className="line-clamp-1 text-[11px] leading-relaxed text-muted-foreground">
+            {item.description}
+          </p>
+        )}
+
+        {/* Bottom row: seller + date + buy button */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="min-w-0">
+            <p className="truncate text-[10px] font-semibold text-primary">{item.sellerName}</p>
+            <p className="text-[10px] text-muted-foreground">
+              {new Date(item.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+            </p>
+          </div>
           {phone ? (
             <button
               type="button"
               onClick={() => openWhatsApp(phone, item.name, item.price)}
-              className="shrink-0 rounded-full bg-[#25D366] px-3 py-1 text-[11px] font-semibold text-white active:opacity-80"
+              className="shrink-0 rounded-xl bg-[#25D366] px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm active:opacity-80"
             >
               Buy
             </button>
           ) : (
-            <span className="shrink-0 rounded-full bg-muted/40 px-3 py-1 text-[11px] text-muted-foreground">
+            <span className="shrink-0 rounded-xl bg-muted/40 px-3 py-1.5 text-[10px] text-muted-foreground">
               No contact
             </span>
           )}
