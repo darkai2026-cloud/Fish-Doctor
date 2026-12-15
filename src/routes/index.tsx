@@ -153,8 +153,22 @@ function Index() {
             <div className="weather-shade absolute inset-0 -z-10" />
             <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-medium">{weatherTitle}</h2></div>
             <p className="mt-1 font-display text-[46px] leading-tight tracking-tight">{forecast ? Math.round(forecast.current.temperature_2m) : "—"}<span className="text-[36px]">°C</span></p>
-            <p className="mt-3 max-w-[260px] text-sm leading-relaxed">{rainy ? "Rainy conditions. Check pond drainage and water quality." : period === "night" ? "A calm night. Keep an eye on pond aeration." : "A little care today. Healthier fish tomorrow."}</p>
-            <p className="mt-3 text-[10px] font-medium">{forecast ? `Live forecast · updated ${new Date(forecast.current.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC` : farmProfile?.locationLabel || "Local time"}</p>
+            <p className="mt-3 max-w-[260px] text-sm leading-relaxed">{
+              rainy
+                ? "It is raining now. Check pond drainage and watch water quality."
+                : rainHours !== null && rainHours <= 3
+                  ? `Rain expected in ${rainHours === 0 ? "less than an hour" : `${rainHours} ${rainHours === 1 ? "hour" : "hours"}`}. Prepare your pond drainage.`
+                  : forecast && forecast.current.temperature_2m >= 32
+                    ? `Temperature is ${Math.round(forecast.current.temperature_2m)}°C — high heat, check pond oxygen levels.`
+                    : forecast && forecast.current.temperature_2m <= 18
+                      ? `Temperature is ${Math.round(forecast.current.temperature_2m)}°C — reduce feeding in cool water.`
+                      : forecast
+                        ? `Weather looks good at ${Math.round(forecast.current.temperature_2m)}°C. Good time to check your fish.`
+                        : period === "night"
+                          ? "A calm night. Keep an eye on pond aeration."
+                          : "Weather data unavailable. Check your location settings."
+            }</p>
+            
           </section>
           {error && <p role="alert" className="mt-2 text-xs text-urgent">{error}</p>}
 
