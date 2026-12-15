@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowUpRight, Crown, Lock, LogOut, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { Lock, LogOut, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin")({
@@ -251,103 +251,44 @@ function AdminPage() {
         </div>
 
         {/* Accounts list */}
-        <div className="mt-4 space-y-3">
+        <div className="mt-4">
           {filtered.length === 0 ? (
-            <div className="rounded-3xl border border-body/15 bg-card p-8 text-center shadow-soft">
-              <p className="text-sm font-semibold text-primary">No accounts found</p>
-              <p className="mt-1 text-xs text-muted-foreground">Try clearing your search or filter.</p>
-            </div>
+            <p className="py-8 text-center text-sm text-muted-foreground">No accounts found.</p>
           ) : (
-            filtered.map(u => {
-              const initial = (u.farmName || u.name || u.email || "?").charAt(0).toUpperCase();
-              const confirming = confirmDeleteId === u.id;
-              return (
-                <div
-                  key={u.id}
-                  className="rounded-3xl border border-body/15 bg-card p-4 shadow-soft"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className={`grid size-10 shrink-0 place-items-center rounded-2xl font-display text-sm font-bold ${
-                        u.isPro ? "bg-mind/15 text-mind" : "bg-primary/10 text-primary"
-                      }`}>
-                        {initial}
-                      </span>
+            <ul className="divide-y divide-body/10">
+              {filtered.map(u => {
+                const confirming = confirmDeleteId === u.id;
+                return (
+                  <li key={u.id} className="py-3">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="truncate text-sm font-bold text-primary">{u.email}</p>
-                          <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">
-                            {u.provider}
-                          </span>
-                          {u.isPro ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-mind/15 px-2 py-0.5 text-[10px] font-bold text-mind">
-                              <Crown className="size-3" /> PRO
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                              FREE
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {u.farmName ? `Farm: ${u.farmName} · ` : ""}
-                          Joined {new Date(u.createdAt).toLocaleDateString()}
+                        <p className="text-sm font-semibold text-primary truncate">{u.email}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {u.farmName ? `${u.farmName} · ` : ""}{u.provider.toUpperCase()} · {u.isPro ? "PRO" : "FREE"} · Joined {new Date(u.createdAt).toLocaleDateString()}
                         </p>
                       </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-body/10 pt-3">
-                    <button
-                      type="button"
-                      onClick={() => void togglePro(u)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                        u.isPro
-                          ? "bg-background text-muted-foreground hover:text-primary"
-                          : "bg-mind/15 text-mind hover:bg-mind/25"
-                      }`}
-                    >
-                      {u.isPro ? (
-                        <>Demote to Free</>
-                      ) : (
-                        <>
-                          <ArrowUpRight className="size-3.5" />
-                          Promote to Pro
-                        </>
-                      )}
-                    </button>
-
-                    {confirming ? (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => void deleteUser(u)}
-                          className="rounded-full bg-urgent px-3.5 py-1.5 text-xs font-semibold text-white"
+                          onClick={() => void togglePro(u)}
+                          className="text-xs font-semibold text-mind hover:underline"
                         >
-                          Confirm Delete
+                          {u.isPro ? "Demote" : "Promote"}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-full bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground"
-                        >
-                          Cancel
-                        </button>
+                        {confirming ? (
+                          <>
+                            <button type="button" onClick={() => void deleteUser(u)} className="text-xs font-semibold text-urgent hover:underline">Confirm</button>
+                            <button type="button" onClick={() => setConfirmDeleteId(null)} className="text-xs text-muted-foreground hover:underline">Cancel</button>
+                          </>
+                        ) : (
+                          <button type="button" onClick={() => setConfirmDeleteId(u.id)} className="text-xs text-muted-foreground hover:text-urgent">Delete</button>
+                        )}
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(u.id)}
-                        className="inline-flex items-center gap-1 rounded-full bg-urgent/10 px-3.5 py-1.5 text-xs font-semibold text-urgent hover:bg-urgent/15"
-                      >
-                        <Trash2 className="size-3.5" />
-                        Delete
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       </div>

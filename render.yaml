@@ -24,6 +24,8 @@ services:
           property: connectionString
       - key: TOGETHER_API_KEY
         value: tgp_v1_9rfEWeTLbuccx0BEcvNnhaR5wiCdpgO3zN7M8o7HjF4
+      - key: OPENROUTER_API_KEY
+        sync: false
       - key: VITE_TOGETHER_API_KEY
         value: tgp_v1_9rfEWeTLbuccx0BEcvNnhaR5wiCdpgO3zN7M8o7HjF4
     headers:

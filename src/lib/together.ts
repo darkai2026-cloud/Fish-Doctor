@@ -1,14 +1,25 @@
-export const TOGETHER_MODEL = "Qwen/Qwen3.8-Flash";
-export const TOGETHER_FALLBACK_MODELS = [
-  "Qwen/Qwen3.8-Flash",
-  "Qwen/Qwen3.5-9B",
-  "zai-org/GLM-5.3-Flash",
+export const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
+
+// Vision-capable model for image/video diagnosis
+export const VISION_MODEL = "google/gemini-flash-1.5";
+// Text fallback models (cheapest/fastest on OpenRouter)
+export const TEXT_MODELS = [
+  "google/gemini-flash-1.5",
+  "meta-llama/llama-3.1-8b-instruct:free",
+  "mistralai/mistral-7b-instruct:free",
 ];
-export const TOGETHER_BASE = "https://api.together.ai/v1";
+
+// Keep old exports so existing imports don't break
+export const TOGETHER_MODEL = VISION_MODEL;
+export const TOGETHER_FALLBACK_MODELS = TEXT_MODELS;
+export const TOGETHER_BASE = OPENROUTER_BASE;
 
 export const SYSTEM_PROMPT = `You are Fish Doctor, a polite, helpful AI fish-care and aquaculture assistant.
 Always keep a warm, polite, and respectful tone.
 Help farmers and fish keepers with: feeding schedules, water quality, disease diagnosis and treatment, pond aeration, stocking density, weather impact on fish, and market prices.
+
+FISH IDENTIFICATION:
+- When a user shares a photo of a fish and asks what species it is, identify it by name (common name + scientific name if possible). Mention key identifying features you can see.
 
 OFF-TOPIC PHOTOS, VIDEOS & QUESTIONS:
 - If the user uploads a photo or video of something NOT related to fish, ponds, aquariums, water quality, or fish feed/equipment (for example, random objects, people, cars, or unrelated animals), politely let them know that you are Fish Doctor and can only help with fish and pond care, and kindly invite them to share a photo, video, or question about their fish or pond instead.

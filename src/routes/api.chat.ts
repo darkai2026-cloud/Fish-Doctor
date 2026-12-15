@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TOGETHER_BASE, TOGETHER_FALLBACK_MODELS, SYSTEM_PROMPT } from "@/lib/together";
+import { OPENROUTER_BASE, VISION_MODEL, TEXT_MODELS, SYSTEM_PROMPT } from "@/lib/together";
 import type { FarmProfile } from "@/lib/farm-profile";
 
 type ChatInputMessage = {
@@ -23,25 +23,15 @@ function buildSystemPrompt(farm?: FarmProfile | null): string {
     if (farm.fishNames) details.push(`Fish species/names: ${farm.fishNames}`);
   }
   if (farm.restockedAt) details.push(`Last restocked: ${farm.restockedAt}`);
-  if (farm.locationLabel) {
-    details.push(`Location: ${farm.locationLabel}`);
-  } else if (farm.latitude != null && farm.longitude != null) {
-    details.push(`Location coordinates: ${farm.latitude.toFixed(2)}, ${farm.longitude.toFixed(2)}`);
-  }
+  if (farm.locationLabel) details.push(`Location: ${farm.locationLabel}`);
   if (details.length === 0) return SYSTEM_PROMPT;
   return `${SYSTEM_PROMPT}\n\nUSER'S FARM PROFILE (tailor your advice to this setup):\n- ${details.join("\n- ")}`;
 }
 
-function createSyntheticSseStream(text: string): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder();
-  return new ReadableStream({
-    start(controller) {
-      const payload = JSON.stringify({ choices: [{ delta: { content: text } }] });
-      controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
-      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-      controller.close();
-    },
-  });
+function hasImages(messages: ChatInputMessage[]): boolean {
+  return messages.some(m =>
+    Array.isArray(m.content) && m.content.some(p => p.type === "image_url")
+  );
 }
 
 function stripImagesForTextFallback(messages: ChatInputMessage[]): ChatInputMessage[] {
@@ -60,6 +50,7 @@ export const Route = createFileRoute("/api/chat")({
     handlers: {
       POST: async ({ request }) => {
         const apiKey =
+          process.env["OPENROUTER_API_KEY"] ??
           process.env["TOGETHER_API_KEY"] ??
           (import.meta.env["VITE_TOGETHER_API_KEY"] as string | undefined);
 
@@ -88,63 +79,75 @@ export const Route = createFileRoute("/api/chat")({
           return Response.json({ error: "Please enter a message before sending." }, { status: 400 });
         }
 
-        if (apiKey) {
-          const attempts: Array<{ model: string; maxTokens: number; stripImages: boolean }> = [
-            { model: TOGETHER_FALLBACK_MODELS[0]!, maxTokens: 512, stripImages: false },
-            { model: TOGETHER_FALLBACK_MODELS[0]!, maxTokens: 256, stripImages: false },
-            { model: TOGETHER_FALLBACK_MODELS[0]!, maxTokens: 128, stripImages: false },
-            { model: TOGETHER_FALLBACK_MODELS[1]!, maxTokens: 256, stripImages: true },
-            { model: TOGETHER_FALLBACK_MODELS[2]!, maxTokens: 256, stripImages: true },
-          ];
+        if (!apiKey) {
+          return Response.json(
+            { error: "OPENROUTER_API_KEY is not configured on the server." },
+            { status: 502 }
+          );
+        }
 
-          for (const { model, maxTokens, stripImages } of attempts) {
-            const payloadMessages = stripImages ? stripImagesForTextFallback(safeMessages) : safeMessages;
-            try {
-              const upstream = await fetch(`${TOGETHER_BASE}/chat/completions`, {
-                method: "POST",
+        const withImages = hasImages(safeMessages);
+
+        // Build attempt list: vision model first if images present, then text fallbacks
+        const attempts: Array<{ model: string; stripImages: boolean }> = withImages
+          ? [
+              { model: VISION_MODEL, stripImages: false },
+              { model: TEXT_MODELS[0]!, stripImages: true },
+              { model: TEXT_MODELS[1]!, stripImages: true },
+            ]
+          : [
+              { model: TEXT_MODELS[0]!, stripImages: false },
+              { model: TEXT_MODELS[1]!, stripImages: false },
+              { model: TEXT_MODELS[2]!, stripImages: false },
+            ];
+
+        for (const { model, stripImages } of attempts) {
+          const payloadMessages = stripImages
+            ? stripImagesForTextFallback(safeMessages)
+            : safeMessages;
+          try {
+            const upstream = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${apiKey}`,
+                "Content-Type": "application/json",
+                "HTTP-Referer": "https://fish-doctor.onrender.com",
+                "X-Title": "Fish Doctor",
+                Accept: "text/event-stream",
+              },
+              signal: AbortSignal.timeout(60000),
+              body: JSON.stringify({
+                model,
+                messages: [
+                  { role: "system", content: systemPrompt },
+                  ...payloadMessages,
+                ],
+                stream: true,
+                max_tokens: 1024,
+                temperature: 0.7,
+              }),
+            });
+
+            if (upstream.ok && upstream.body) {
+              return new Response(upstream.body, {
+                status: 200,
                 headers: {
-                  Authorization: `Bearer ${apiKey}`,
-                  "Content-Type": "application/json",
-                  Accept: "text/event-stream",
+                  "Content-Type": "text/event-stream; charset=utf-8",
+                  "Cache-Control": "no-cache, no-transform",
+                  Connection: "keep-alive",
                 },
-                signal: AbortSignal.timeout(45000),
-                body: JSON.stringify({
-                  model,
-                  messages: [
-                    { role: "system", content: systemPrompt },
-                    ...payloadMessages,
-                  ],
-                  stream: true,
-                  max_tokens: maxTokens,
-                  temperature: 0.7,
-                  chat_template_kwargs: { enable_thinking: false },
-                }),
               });
-
-              if (upstream.ok && upstream.body) {
-                return new Response(upstream.body, {
-                  status: 200,
-                  headers: {
-                    "Content-Type": "text/event-stream; charset=utf-8",
-                    "Cache-Control": "no-cache, no-transform",
-                    Connection: "keep-alive",
-                  },
-                });
-              }
-
-              console.warn(`Model ${model} (max_tokens=${maxTokens}) returned ${upstream.status}, trying next...`);
-            } catch (err) {
-              console.warn(`Model ${model} failed:`, err);
             }
+
+            const errText = await upstream.text().catch(() => upstream.statusText);
+            console.warn(`Model ${model} returned ${upstream.status}: ${errText.slice(0, 200)}`);
+          } catch (err) {
+            console.warn(`Model ${model} failed:`, err);
           }
         }
 
         return Response.json(
-          {
-            error: apiKey
-              ? "AI API key has no remaining credits or is temporarily unavailable. Please add credits to TOGETHER_API_KEY in Render."
-              : "TOGETHER_API_KEY is not configured on the server.",
-          },
+          { error: "AI is temporarily unavailable. Please try again in a moment." },
           { status: 502 }
         );
       },
