@@ -83,7 +83,7 @@ export const Route = createFileRoute("/api/profile")({
              VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, NOW())
              ON CONFLICT (user_id) DO UPDATE
                SET farm_name = EXCLUDED.farm_name,
-                   pond_image = COALESCE(EXCLUDED.pond_image, farm_profiles.pond_image),
+                   pond_image = EXCLUDED.pond_image,
                    pond_count = EXCLUDED.pond_count,
                    fish_count = EXCLUDED.fish_count,
                    fish_names = EXCLUDED.fish_names,

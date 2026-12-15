@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera, Home, LogOut, MessageCircle, Plus, Settings, ShoppingBag, Store, Trash2, User, X,
 } from "lucide-react";
@@ -33,11 +33,54 @@ const nav = [
   { label: "Settings", Icon: Settings, to: "/settings" },
 ];
 
+async function persistProfile(userId: string, profile: FarmProfile) {
+  saveFarmProfile(profile);
+  try {
+    await fetch("/api/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, ...profile }),
+    });
+  } catch {}
+}
+
+function buildProfile(
+  farmName: string,
+  pondImage: string | undefined,
+  pondCount: string,
+  fishStock: FishStockEntry[],
+  restockedAt: string,
+  existing: FarmProfile | null
+): FarmProfile {
+  const cleanStock = fishStock
+    .map(f => ({ species: f.species.trim(), count: f.count.trim() }))
+    .filter(f => f.species || f.count);
+  const totalFish = cleanStock.reduce((sum, f) => sum + (Number(f.count) || 0), 0);
+  const summaryNames = cleanStock
+    .map(f => (f.count ? `${f.species || "Fish"} (${f.count})` : f.species))
+    .join(", ");
+  return {
+    farmName: farmName.trim(),
+    pondImage,
+    pondCount: pondCount.trim() || undefined,
+    fishCount: totalFish > 0 ? String(totalFish) : undefined,
+    fishNames: summaryNames || undefined,
+    fishStock: cleanStock.length > 0 ? cleanStock : undefined,
+    restockedAt: restockedAt || undefined,
+    latitude: existing?.latitude,
+    longitude: existing?.longitude,
+    locationLabel: existing?.locationLabel,
+    onboarded: true,
+  };
+}
+
 function SettingsPage() {
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [existingProfile, setExistingProfile] = useState<FarmProfile | null>(null);
   const [farmName, setFarmName] = useState("");
   const [pondImage, setPondImage] = useState<string | undefined>(undefined);
   const [pondCount, setPondCount] = useState("");
@@ -45,107 +88,120 @@ function SettingsPage() {
   const [restockedAt, setRestockedAt] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const applyProfile = useCallback((p: FarmProfile) => {
+    setExistingProfile(p);
+    setFarmName(p.farmName ?? "");
+    setPondImage(p.pondImage);
+    setPondCount(p.pondCount ?? "");
+    if (p.fishStock && p.fishStock.length > 0) {
+      setFishStock(p.fishStock);
+    } else if (p.fishNames || p.fishCount) {
+      setFishStock([{ species: p.fishNames ?? "", count: p.fishCount ?? "" }]);
+    }
+    setRestockedAt(p.restockedAt ?? "");
+  }, []);
+
   useEffect(() => {
     const auth = loadAuthUser();
-    if (!auth) {
-      void navigate({ to: "/signup", replace: true });
-      return;
-    }
+    if (!auth) { void navigate({ to: "/signup", replace: true }); return; }
     setUser(auth);
-
     const local = loadFarmProfile();
-    if (local) {
-      setFarmName(local.farmName ?? "");
-      setPondImage(local.pondImage);
-      setPondCount(local.pondCount ?? "");
-      if (local.fishStock && local.fishStock.length > 0) {
-        setFishStock(local.fishStock);
-      } else if (local.fishNames || local.fishCount) {
-        setFishStock([{ species: local.fishNames ?? "", count: local.fishCount ?? "" }]);
-      }
-      setRestockedAt(local.restockedAt ?? "");
-    }
-
+    if (local) applyProfile(local);
     fetch(`/api/profile?userId=${encodeURIComponent(auth.id)}`)
       .then(r => r.json() as Promise<{ profile?: FarmProfile | null }>)
-      .then(data => {
-        const p = data.profile;
-        if (!p) return;
-        saveFarmProfile(p);
-        setFarmName(p.farmName ?? "");
-        setPondImage(p.pondImage);
-        setPondCount(p.pondCount ?? "");
-        if (p.fishStock && p.fishStock.length > 0) {
-          setFishStock(p.fishStock);
-        } else if (p.fishNames || p.fishCount) {
-          setFishStock([{ species: p.fishNames ?? "", count: p.fishCount ?? "" }]);
-        }
-        setRestockedAt(p.restockedAt ?? "");
-      })
+      .then(data => { if (data.profile) { saveFarmProfile(data.profile); applyProfile(data.profile); } })
       .catch(() => {});
-  }, [navigate]);
+  }, [navigate, applyProfile]);
 
-  function updateFishRow(index: number, field: keyof FishStockEntry, value: string) {
-    setFishStock(prev => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
-  }
+  // Debounced auto-save — fires 800ms after last change
+  const scheduleAutoSave = useCallback((
+    name: string,
+    img: string | undefined,
+    count: string,
+    stock: FishStockEntry[],
+    restock: string,
+    uid: string,
+    existing: FarmProfile | null
+  ) => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      setSaving(true);
+      const profile = buildProfile(name, img, count, stock, restock, existing);
+      void persistProfile(uid, profile).finally(() => setSaving(false));
+    }, 800);
+  }, []);
 
-  function addFishRow() {
-    setFishStock(prev => [...prev, { species: "", count: "" }]);
-  }
-
-  function removeFishRow(index: number) {
-    setFishStock(prev => (prev.length <= 1 ? [{ species: "", count: "" }] : prev.filter((_, i) => i !== index)));
+  function onChange<T>(setter: React.Dispatch<React.SetStateAction<T>>, value: T) {
+    setter(value);
+    if (!user) return;
+    // Pass current values + the new one
+    scheduleAutoSave(
+      setter === setFarmName ? (value as string) : farmName,
+      setter === setPondImage ? (value as string | undefined) : pondImage,
+      setter === setPondCount ? (value as string) : pondCount,
+      setter === setFishStock ? (value as FishStockEntry[]) : fishStock,
+      setter === setRestockedAt ? (value as string) : restockedAt,
+      user.id,
+      existingProfile
+    );
   }
 
   async function handlePhotoPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
+    if (!file || !user) return;
     try {
       const compressed = await compressImage(file, 1024);
       setPondImage(compressed);
+      setSaving(true);
+      const profile = buildProfile(farmName, compressed, pondCount, fishStock, restockedAt, existingProfile);
+      await persistProfile(user.id, profile);
+      setSaving(false);
+      toast.success("Pond photo saved.");
     } catch {
       toast.error("Could not load that image.");
+      setSaving(false);
     }
   }
 
+  async function handleRemovePhoto() {
+    if (!user) return;
+    setPondImage(undefined);
+    setSaving(true);
+    const profile = buildProfile(farmName, undefined, pondCount, fishStock, restockedAt, existingProfile);
+    await persistProfile(user.id, profile);
+    setSaving(false);
+    toast.success("Photo removed.");
+  }
+
+  function updateFishRow(index: number, field: keyof FishStockEntry, value: string) {
+    const updated = fishStock.map((row, i) => (i === index ? { ...row, [field]: value } : row));
+    onChange(setFishStock, updated);
+  }
+
+  function addFishRow() {
+    onChange(setFishStock, [...fishStock, { species: "", count: "" }]);
+  }
+
+  function removeFishRow(index: number) {
+    const updated = fishStock.length <= 1 ? [{ species: "", count: "" }] : fishStock.filter((_, i) => i !== index);
+    onChange(setFishStock, updated);
+  }
+
+  // Manual save button still available as a fallback
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
     setSaving(true);
-    const cleanStock = fishStock
-      .map(f => ({ species: f.species.trim(), count: f.count.trim() }))
-      .filter(f => f.species || f.count);
-    const totalFish = cleanStock.reduce((sum, f) => sum + (Number(f.count) || 0), 0);
-    const summaryNames = cleanStock
-      .map(f => (f.count ? `${f.species || "Fish"} (${f.count})` : f.species))
-      .join(", ");
-
-    const profile: FarmProfile = {
-      farmName: farmName.trim(),
-      pondImage,
-      pondCount: pondCount.trim() || undefined,
-      fishCount: totalFish > 0 ? String(totalFish) : undefined,
-      fishNames: summaryNames || undefined,
-      fishStock: cleanStock.length > 0 ? cleanStock : undefined,
-      restockedAt: restockedAt || undefined,
-      onboarded: true,
-    };
-    saveFarmProfile(profile);
-    try {
-      await fetch("/api/profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id, ...profile }),
-      });
-    } catch {}
+    const profile = buildProfile(farmName, pondImage, pondCount, fishStock, restockedAt, existingProfile);
+    await persistProfile(user.id, profile);
     setSaving(false);
-    toast.success("Settings saved.");
+    toast.success("Saved.");
   }
 
   function handleSignOut() {
     clearSession();
-    toast.success("Signed out.");
     void navigate({ to: "/signup", replace: true });
   }
 
@@ -154,11 +210,14 @@ function SettingsPage() {
       <div className="mx-auto min-h-dvh max-w-[420px] bg-linear-to-b from-surface to-background">
         <main className="px-4 pt-5 pb-[calc(96px+env(safe-area-inset-bottom))]">
           <header className="flex items-center justify-between">
-            <h1 className="font-display text-xl font-bold text-primary">Settings</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="font-display text-xl font-bold text-primary">Settings</h1>
+              {saving && <span className="text-[10px] text-muted-foreground animate-pulse">Saving…</span>}
+            </div>
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex items-center gap-1.5 rounded-full bg-urgent/10 px-3.5 py-2 text-xs font-semibold text-urgent transition-colors hover:bg-urgent/15"
+              className="flex items-center gap-1.5 rounded-full bg-urgent/10 px-3.5 py-2 text-xs font-semibold text-urgent"
             >
               <LogOut className="size-3.5" />
               Sign out
@@ -181,16 +240,17 @@ function SettingsPage() {
           )}
 
           <form onSubmit={handleSave} className="mt-5 space-y-4">
+            {/* Pond photo */}
             <div>
               <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                Pond photo (shown on home card)
+                Pond photo
               </span>
               {pondImage ? (
                 <div className="relative overflow-hidden rounded-2xl border border-body/15 shadow-soft">
                   <img src={pondImage} alt="Your pond" className="h-36 w-full object-cover" />
                   <button
                     type="button"
-                    onClick={() => setPondImage(undefined)}
+                    onClick={() => void handleRemovePhoto()}
                     aria-label="Remove pond photo"
                     className="absolute right-2.5 top-2.5 grid size-7 place-items-center rounded-full bg-urgent text-white shadow"
                   >
@@ -210,6 +270,7 @@ function SettingsPage() {
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoPick} />
             </div>
 
+            {/* Farm name */}
             <div>
               <label htmlFor="settings-farm-name" className="mb-1 block text-xs font-medium text-muted-foreground">
                 Farm name
@@ -218,12 +279,13 @@ function SettingsPage() {
                 id="settings-farm-name"
                 type="text"
                 value={farmName}
-                onChange={e => setFarmName(e.target.value)}
+                onChange={e => onChange(setFarmName, e.target.value)}
                 placeholder="Fish Doctor"
                 className="w-full rounded-2xl border border-body/15 bg-card px-4 py-3 text-sm text-primary outline-none focus:border-primary"
               />
             </div>
 
+            {/* Ponds + restock */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="settings-ponds" className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -234,7 +296,7 @@ function SettingsPage() {
                   type="number"
                   min="0"
                   value={pondCount}
-                  onChange={e => setPondCount(e.target.value)}
+                  onChange={e => onChange(setPondCount, e.target.value)}
                   placeholder="0"
                   className="w-full rounded-2xl border border-body/15 bg-card px-4 py-3 text-sm text-primary outline-none focus:border-primary"
                 />
@@ -247,22 +309,23 @@ function SettingsPage() {
                   id="settings-restock"
                   type="date"
                   value={restockedAt}
-                  onChange={e => setRestockedAt(e.target.value)}
+                  onChange={e => onChange(setRestockedAt, e.target.value)}
                   className="w-full rounded-2xl border border-body/15 bg-card px-3 py-3 text-sm text-primary outline-none focus:border-primary"
                 />
               </div>
             </div>
 
+            {/* Fish stock */}
             <div className="rounded-3xl border border-body/15 bg-card p-3.5 shadow-soft">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">Fish types &amp; numbers</span>
                 <button
                   type="button"
                   onClick={addFishRow}
-                  className="flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/15"
+                  className="flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary"
                 >
                   <Plus className="size-3" />
-                  Add fish type
+                  Add
                 </button>
               </div>
               <div className="space-y-2">
@@ -281,13 +344,13 @@ function SettingsPage() {
                       value={row.count}
                       onChange={e => updateFishRow(idx, "count", e.target.value)}
                       placeholder="Qty"
-                      className="w-22 rounded-2xl border border-body/15 bg-background px-3 py-2.5 text-sm text-primary outline-none focus:border-primary"
+                      className="w-20 rounded-2xl border border-body/15 bg-background px-3 py-2.5 text-sm text-primary outline-none focus:border-primary"
                     />
                     {fishStock.length > 1 && (
                       <button
                         type="button"
                         onClick={() => removeFishRow(idx)}
-                        aria-label="Remove fish type"
+                        aria-label="Remove"
                         className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-urgent/10 hover:text-urgent"
                       >
                         <Trash2 className="size-4" />
