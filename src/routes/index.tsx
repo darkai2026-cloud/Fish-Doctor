@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import { Headset, MessageCircle, ShoppingBag, Store, Bell, Clock, Home, Settings, Fish, TrendingUp, Utensils, BookOpen, Sun, Moon, CloudRain, Sunset, Check, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import avatar from "@/assets/avatar.jpg";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
 
@@ -142,7 +141,7 @@ function Index() {
       <div className="mx-auto min-h-dvh max-w-[420px] bg-linear-to-b from-surface to-background">
         <main className="px-4 pt-5 pb-[calc(90px+env(safe-area-inset-bottom))]">
           <header className="flex items-center justify-between">
-            <div className="flex items-center gap-3"><img src={farmProfile?.pondImage || avatar} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="truncate font-display text-[20px] font-bold tracking-tight text-primary">{brandTitle}</span></div>
+            <div className="flex items-center gap-3"><img src={farmProfile?.profileImage || "/logo.png"} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="truncate font-display text-[20px] font-bold tracking-tight text-primary">{brandTitle}</span></div>
             <div className="flex gap-2"><button aria-label="Customer service" className="grid size-9 place-items-center rounded-full bg-card/70"><Headset className="size-5" /></button><button aria-label="Notifications" className="grid size-9 place-items-center rounded-full bg-card/70"><Bell className="size-5" /></button></div>
           </header>
           <p className="mt-6 text-center text-sm font-medium">Good {period === "sunset" ? "evening" : period} {period === "night" ? "🌙" : "☀️"}</p>

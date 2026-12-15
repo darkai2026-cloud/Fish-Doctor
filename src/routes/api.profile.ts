@@ -16,6 +16,7 @@ export const Route = createFileRoute("/api/profile")({
         try {
           const res = await db.query<{
             farm_name: string;
+            profile_image: string | null;
             pond_image: string | null;
             pond_count: string | null;
             fish_count: string | null;
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/api/profile")({
             location_label: string | null;
             onboarded: boolean;
           }>(
-            `SELECT farm_name, pond_image, pond_count, fish_count, fish_names, fish_stock,
+            `SELECT farm_name, profile_image, pond_image, pond_count, fish_count, fish_names, fish_stock,
                     restocked_at, latitude, longitude, location_label, onboarded
              FROM farm_profiles
              WHERE user_id = $1`,
@@ -39,6 +40,7 @@ export const Route = createFileRoute("/api/profile")({
             persisted: true,
             profile: {
               farmName: row.farm_name,
+              profileImage: row.profile_image ?? undefined,
               pondImage: row.pond_image ?? undefined,
               pondCount: row.pond_count ?? undefined,
               fishCount: row.fish_count ?? undefined,
@@ -77,12 +79,13 @@ export const Route = createFileRoute("/api/profile")({
         try {
           await db.query(
             `INSERT INTO farm_profiles (
-               user_id, farm_name, pond_image, pond_count, fish_count, fish_names,
+               user_id, farm_name, profile_image, pond_image, pond_count, fish_count, fish_names,
                fish_stock, restocked_at, latitude, longitude, location_label, onboarded, updated_at
              )
-             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, NOW())
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, NOW())
              ON CONFLICT (user_id) DO UPDATE
                SET farm_name = EXCLUDED.farm_name,
+                   profile_image = EXCLUDED.profile_image,
                    pond_image = EXCLUDED.pond_image,
                    pond_count = EXCLUDED.pond_count,
                    fish_count = EXCLUDED.fish_count,
@@ -97,6 +100,7 @@ export const Route = createFileRoute("/api/profile")({
             [
               body.userId,
               body.farmName ?? "",
+              body.profileImage ?? null,
               body.pondImage ?? null,
               body.pondCount ?? null,
               body.fishCount ?? null,

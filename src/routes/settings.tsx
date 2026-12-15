@@ -46,6 +46,7 @@ async function persistProfile(userId: string, profile: FarmProfile) {
 
 function buildProfile(
   farmName: string,
+  profileImage: string | undefined,
   pondImage: string | undefined,
   pondCount: string,
   fishStock: FishStockEntry[],
@@ -61,6 +62,7 @@ function buildProfile(
     .join(", ");
   return {
     farmName: farmName.trim(),
+    profileImage,
     pondImage,
     pondCount: pondCount.trim() || undefined,
     fishCount: totalFish > 0 ? String(totalFish) : undefined,
@@ -76,12 +78,14 @@ function buildProfile(
 
 function SettingsPage() {
   const navigate = useNavigate();
+  const profileFileRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [user, setUser] = useState<AuthUser | null>(null);
   const [existingProfile, setExistingProfile] = useState<FarmProfile | null>(null);
   const [farmName, setFarmName] = useState("");
+  const [profileImage, setProfileImage] = useState<string | undefined>(undefined);
   const [pondImage, setPondImage] = useState<string | undefined>(undefined);
   const [pondCount, setPondCount] = useState("");
   const [fishStock, setFishStock] = useState<FishStockEntry[]>([{ species: "", count: "" }]);
@@ -91,6 +95,7 @@ function SettingsPage() {
   const applyProfile = useCallback((p: FarmProfile) => {
     setExistingProfile(p);
     setFarmName(p.farmName ?? "");
+    setProfileImage(p.profileImage);
     setPondImage(p.pondImage);
     setPondCount(p.pondCount ?? "");
     if (p.fishStock && p.fishStock.length > 0) {
@@ -116,6 +121,7 @@ function SettingsPage() {
   // Debounced auto-save — fires 800ms after last change
   const scheduleAutoSave = useCallback((
     name: string,
+    profImg: string | undefined,
     img: string | undefined,
     count: string,
     stock: FishStockEntry[],
@@ -126,7 +132,7 @@ function SettingsPage() {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
       setSaving(true);
-      const profile = buildProfile(name, img, count, stock, restock, existing);
+      const profile = buildProfile(name, profImg, img, count, stock, restock, existing);
       void persistProfile(uid, profile).finally(() => setSaving(false));
     }, 800);
   }, []);
@@ -134,9 +140,9 @@ function SettingsPage() {
   function onChange<T>(setter: React.Dispatch<React.SetStateAction<T>>, value: T) {
     setter(value);
     if (!user) return;
-    // Pass current values + the new one
     scheduleAutoSave(
       setter === setFarmName ? (value as string) : farmName,
+      setter === setProfileImage ? (value as string | undefined) : profileImage,
       setter === setPondImage ? (value as string | undefined) : pondImage,
       setter === setPondCount ? (value as string) : pondCount,
       setter === setFishStock ? (value as FishStockEntry[]) : fishStock,
@@ -154,7 +160,7 @@ function SettingsPage() {
       const compressed = await compressImage(file, 1024);
       setPondImage(compressed);
       setSaving(true);
-      const profile = buildProfile(farmName, compressed, pondCount, fishStock, restockedAt, existingProfile);
+      const profile = buildProfile(farmName, profileImage, compressed, pondCount, fishStock, restockedAt, existingProfile);
       await persistProfile(user.id, profile);
       setSaving(false);
       toast.success("Pond photo saved.");
@@ -168,7 +174,7 @@ function SettingsPage() {
     if (!user) return;
     setPondImage(undefined);
     setSaving(true);
-    const profile = buildProfile(farmName, undefined, pondCount, fishStock, restockedAt, existingProfile);
+    const profile = buildProfile(farmName, profileImage, undefined, pondCount, fishStock, restockedAt, existingProfile);
     await persistProfile(user.id, profile);
     setSaving(false);
     toast.success("Photo removed.");
@@ -194,7 +200,7 @@ function SettingsPage() {
     if (!user) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     setSaving(true);
-    const profile = buildProfile(farmName, pondImage, pondCount, fishStock, restockedAt, existingProfile);
+    const profile = buildProfile(farmName, profileImage, pondImage, pondCount, fishStock, restockedAt, existingProfile);
     await persistProfile(user.id, profile);
     setSaving(false);
     toast.success("Saved.");
@@ -240,6 +246,68 @@ function SettingsPage() {
           )}
 
           <form onSubmit={handleSave} className="mt-5 space-y-4">
+            {/* Profile picture */}
+            <div>
+              <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                Profile picture (shown top-left on home)
+              </span>
+              <div className="flex items-center gap-4">
+                <div className="relative shrink-0">
+                  <img
+                    src={profileImage || "/logo.png"}
+                    alt="Profile"
+                    className="size-16 rounded-full object-cover ring-2 ring-body/15"
+                  />
+                  {profileImage && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!user) return;
+                        setProfileImage(undefined);
+                        setSaving(true);
+                        await persistProfile(user.id, buildProfile(farmName, undefined, pondImage, pondCount, fishStock, restockedAt, existingProfile));
+                        setSaving(false);
+                      }}
+                      aria-label="Remove profile picture"
+                      className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-urgent text-white shadow"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => profileFileRef.current?.click()}
+                  className="flex items-center gap-2 rounded-2xl border border-dashed border-body/25 bg-card/70 px-4 py-2.5 text-sm font-medium text-primary hover:bg-card"
+                >
+                  <Camera className="size-4 text-mind" />
+                  {profileImage ? "Change photo" : "Upload photo"}
+                </button>
+              </div>
+              <input
+                ref={profileFileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file || !user) return;
+                  try {
+                    const compressed = await compressImage(file, 512);
+                    setProfileImage(compressed);
+                    setSaving(true);
+                    await persistProfile(user.id, buildProfile(farmName, compressed, pondImage, pondCount, fishStock, restockedAt, existingProfile));
+                    setSaving(false);
+                    toast.success("Profile picture saved.");
+                  } catch {
+                    toast.error("Could not load that image.");
+                    setSaving(false);
+                  }
+                }}
+              />
+            </div>
+
             {/* Pond photo */}
             <div>
               <span className="mb-1.5 block text-xs font-medium text-muted-foreground">

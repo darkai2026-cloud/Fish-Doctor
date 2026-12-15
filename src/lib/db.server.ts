@@ -74,6 +74,7 @@ export async function ensureDb(): Promise<Pool | null> {
         ALTER TABLE farm_profiles ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
         ALTER TABLE farm_profiles ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
         ALTER TABLE farm_profiles ADD COLUMN IF NOT EXISTS location_label TEXT;
+        ALTER TABLE farm_profiles ADD COLUMN IF NOT EXISTS profile_image TEXT;
 
         CREATE TABLE IF NOT EXISTS products (
           id TEXT PRIMARY KEY,

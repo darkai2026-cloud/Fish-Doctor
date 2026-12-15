@@ -13,6 +13,7 @@ export interface FishStockEntry {
 
 export interface FarmProfile {
   farmName: string;
+  profileImage?: string;
   pondImage?: string;
   pondCount?: string;
   fishCount?: string;
