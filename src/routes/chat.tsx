@@ -534,7 +534,13 @@ function ChatPage() {
           {apiError && (
             <div className="mb-3 flex items-start gap-2 rounded-2xl border border-urgent/20 bg-urgent/8 px-3 py-2.5">
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-urgent" />
-              <p className="text-[12px] leading-relaxed text-urgent">{apiError}</p>
+              <p className="text-[12px] leading-relaxed text-urgent">
+                {apiError.includes("OPENROUTER_API_KEY") || apiError.includes("not configured")
+                  ? "AI key not set on the server. Add OPENROUTER_API_KEY in Render → Environment and redeploy."
+                  : apiError.includes("unavailable") || apiError.includes("502")
+                    ? "AI is busy right now. Wait a moment and try again."
+                    : apiError}
+              </p>
             </div>
           )}
 
@@ -601,9 +607,9 @@ function ChatPage() {
             </div>
           )}
 
-          <div className="flex items-end gap-2 rounded-3xl border border-body/15 bg-card px-3 py-2.5 shadow-soft">
+          <div className="flex items-center gap-2 rounded-3xl border border-body/15 bg-card px-3 py-2.5 shadow-soft">
             <button onClick={() => fileRef.current?.click()} aria-label="Add photo or video"
-              className="mb-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted/60 text-muted-foreground transition-colors hover:bg-mind/15 hover:text-mind">
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-muted/60 text-muted-foreground transition-colors hover:bg-mind/15 hover:text-mind">
               <Plus className="size-4" />
             </button>
             <input ref={fileRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleMediaPick} />
@@ -612,12 +618,12 @@ function ChatPage() {
               ref={inputRef} rows={1} value={input} onChange={autoResize} onKeyDown={handleKey}
               placeholder="Ask Fish Doctor…" disabled={streaming}
               className="flex-1 resize-none bg-transparent text-sm leading-relaxed text-primary outline-none placeholder:text-muted-foreground disabled:opacity-50"
-              style={{ maxHeight: 120 }}
+              style={{ maxHeight: 120, minHeight: "24px" }}
             />
 
             <button onClick={() => void sendMessage(input)}
               disabled={(!input.trim() && !pendingMedia) || streaming || extractingMedia} aria-label="Send"
-              className="mb-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105 active:scale-95 disabled:opacity-40">
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105 active:scale-95 disabled:opacity-40">
               <Send className="size-3.5" />
             </button>
           </div>
