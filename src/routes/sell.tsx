@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Camera, Home, MessageCircle, Pencil, Plus, Settings, ShoppingBag, Store, Trash2, X,
+  Camera, Home, MessageCircle, Pencil, Settings, ShoppingBag, Store, Trash2, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/media-utils";
@@ -39,6 +39,7 @@ function SellPage() {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
+  const [phone, setPhone] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -72,17 +73,16 @@ function SellPage() {
     e.target.value = "";
     if (files.length === 0) return;
 
-    const remaining = 2 - images.length;
-    if (remaining <= 0) {
-      toast.error("Maximum 2 images per product.");
+    if (images.length >= 1) {
+      toast.error("Maximum 1 image per product.");
       return;
     }
 
     try {
       const compressed = await Promise.all(
-        files.slice(0, remaining).map(f => compressImage(f, 900))
+        files.slice(0, 1).map(f => compressImage(f, 900))
       );
-      setImages(prev => [...prev, ...compressed].slice(0, 2));
+      setImages(prev => [...prev, ...compressed].slice(0, 1));
     } catch {
       toast.error("Could not load image.");
     }
@@ -93,6 +93,7 @@ function SellPage() {
     setName("");
     setPrice("");
     setDescription("");
+    setPhone("");
     setImages([]);
   }
 
@@ -101,6 +102,7 @@ function SellPage() {
     setName(item.name);
     setPrice(item.price);
     setDescription(item.description);
+    setPhone((item as ProductItem & { phone?: string }).phone ?? "");
     setImages(item.images);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -113,7 +115,11 @@ function SellPage() {
       return;
     }
     if (images.length === 0) {
-      toast.error("Please upload 1 or 2 product images.");
+      toast.error("Please upload a product image.");
+      return;
+    }
+    if (!phone.trim()) {
+      toast.error("Please enter your WhatsApp number.");
       return;
     }
 
@@ -130,6 +136,7 @@ function SellPage() {
           name: name.trim(),
           price: price.trim(),
           description: description.trim(),
+          phone: phone.trim(),
           images,
         }),
       });
@@ -195,7 +202,7 @@ function SellPage() {
           <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
             <div>
               <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                Photos (1 or 2 images)
+                Photo (1 image)
               </span>
               <div className="flex items-center gap-2.5">
                 {images.map((src, idx) => (
@@ -211,13 +218,13 @@ function SellPage() {
                     </button>
                   </div>
                 ))}
-                {images.length < 2 && (
+                {images.length < 1 && (
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
                     className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-body/25 bg-background text-[11px] font-medium text-primary hover:bg-muted/40"
                   >
-                    {images.length === 0 ? <Camera className="size-5 text-mind" /> : <Plus className="size-5 text-mind" />}
+                    <Camera className="size-5 text-mind" />
                     Add photo
                   </button>
                 )}
@@ -226,7 +233,6 @@ function SellPage() {
                 ref={fileRef}
                 type="file"
                 accept="image/*"
-                multiple
                 className="hidden"
                 onChange={handleImagePick}
               />
@@ -271,9 +277,27 @@ function SellPage() {
                 rows={3}
                 value={description}
                 onChange={e => setDescription(e.target.value)}
-                placeholder="Size, quantity, pickup/delivery location, or contact info…"
+                placeholder="Size, quantity, pickup/delivery location…"
                 className="w-full resize-none rounded-2xl border border-body/15 bg-background px-3.5 py-2.5 text-sm text-primary outline-none focus:border-primary"
               />
+            </div>
+
+            <div>
+              <label htmlFor="sell-phone" className="mb-1 block text-xs font-medium text-muted-foreground">
+                WhatsApp number <span className="text-urgent">*</span>
+              </label>
+              <input
+                id="sell-phone"
+                type="tel"
+                required
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+                placeholder="e.g. 0244123456"
+                className="w-full rounded-2xl border border-body/15 bg-background px-3.5 py-2.5 text-sm text-primary outline-none focus:border-primary"
+              />
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                Buyers will contact you directly on WhatsApp.
+              </p>
             </div>
 
             <button

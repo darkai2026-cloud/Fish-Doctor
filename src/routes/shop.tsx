@@ -22,44 +22,63 @@ const nav = [
   { label: "Settings", Icon: Settings, to: "/settings" },
 ];
 
+function openWhatsApp(phone: string, productName: string, price: string) {
+  // Strip non-digits, ensure international format
+  const digits = phone.replace(/\D/g, "");
+  const number = digits.startsWith("0") ? "233" + digits.slice(1) : digits;
+  const msg = encodeURIComponent(
+    `Hi! I saw your listing for *${productName}* (${price}) on Fish Doctor and I'd like to buy it. Is it still available?`
+  );
+  window.open(`https://wa.me/${number}?text=${msg}`, "_blank", "noopener,noreferrer");
+}
+
 function ProductCard({ item }: { item: ProductItem }) {
-  const [imgIdx, setImgIdx] = useState(0);
-  const images = item.images.length > 0 ? item.images : [];
-  const activeImg = images[imgIdx] ?? images[0];
+  const image = item.images[0];
+  const phone = (item as ProductItem & { phone?: string }).phone ?? "";
 
   return (
-    <article className="overflow-hidden rounded-3xl border border-body/15 bg-card shadow-soft">
-      {activeImg && (
-        <div className="relative">
-          <img src={activeImg} alt={item.name} className="h-48 w-full object-cover" />
-          {images.length > 1 && (
-            <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/45 px-2.5 py-1 backdrop-blur-xs">
-              {images.map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-label={`View image ${i + 1}`}
-                  onClick={() => setImgIdx(i)}
-                  className={`size-2 rounded-full transition-colors ${i === imgIdx ? "bg-white" : "bg-white/45"}`}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+    <article className="flex items-center gap-3 rounded-2xl border border-body/15 bg-card px-3 py-3 shadow-soft">
+      {/* Thumbnail */}
+      {image ? (
+        <img
+          src={image}
+          alt={item.name}
+          className="size-16 shrink-0 rounded-xl object-cover"
+        />
+      ) : (
+        <div className="size-16 shrink-0 rounded-xl bg-muted/40" />
       )}
-      <div className="p-4">
-        <div className="flex items-start justify-between gap-2">
-          <h2 className="font-display text-base font-bold text-primary">{item.name}</h2>
-          <span className="shrink-0 rounded-full bg-mind/15 px-3 py-1 text-xs font-bold text-mind">
+
+      {/* Info */}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-1.5">
+          <h2 className="truncate text-sm font-bold text-primary leading-tight">{item.name}</h2>
+          <span className="shrink-0 rounded-full bg-mind/15 px-2.5 py-0.5 text-[11px] font-bold text-mind">
             {item.price}
           </span>
         </div>
         {item.description && (
-          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{item.description}</p>
+          <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{item.description}</p>
         )}
-        <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>Seller: <strong className="font-semibold text-primary">{item.sellerName}</strong></span>
-          <span>{new Date(item.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })}</span>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <span className="text-[10px] text-muted-foreground">
+            <strong className="font-semibold text-primary">{item.sellerName}</strong>
+            {" · "}
+            {new Date(item.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+          </span>
+          {phone ? (
+            <button
+              type="button"
+              onClick={() => openWhatsApp(phone, item.name, item.price)}
+              className="shrink-0 rounded-full bg-[#25D366] px-3 py-1 text-[11px] font-semibold text-white active:opacity-80"
+            >
+              Buy
+            </button>
+          ) : (
+            <span className="shrink-0 rounded-full bg-muted/40 px-3 py-1 text-[11px] text-muted-foreground">
+              No contact
+            </span>
+          )}
         </div>
       </div>
     </article>
@@ -119,7 +138,7 @@ function ShopPage() {
             />
           </div>
 
-          <div className="mt-4 space-y-4">
+          <div className="mt-4 space-y-2.5">
             {loading ? (
               <p className="py-8 text-center text-sm text-muted-foreground">Loading products…</p>
             ) : filtered.length === 0 ? (

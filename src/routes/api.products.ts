@@ -9,6 +9,7 @@ export interface ProductItem {
   name: string;
   price: string;
   description: string;
+  phone: string;
   images: string[];
   createdAt: string;
 }
@@ -38,10 +39,11 @@ export const Route = createFileRoute("/api/products")({
                 name: string;
                 price: string;
                 description: string;
+                phone: string;
                 images: string[];
                 created_at: Date;
               }>(
-                `SELECT id, seller_id, seller_name, name, price, description, images, created_at
+                `SELECT id, seller_id, seller_name, name, price, description, phone, images, created_at
                  FROM products WHERE seller_id = $1 ORDER BY created_at DESC`,
                 [sellerId]
               )
@@ -52,10 +54,11 @@ export const Route = createFileRoute("/api/products")({
                 name: string;
                 price: string;
                 description: string;
+                phone: string;
                 images: string[];
                 created_at: Date;
               }>(
-                `SELECT id, seller_id, seller_name, name, price, description, images, created_at
+                `SELECT id, seller_id, seller_name, name, price, description, phone, images, created_at
                  FROM products ORDER BY created_at DESC LIMIT 100`
               );
 
@@ -66,6 +69,7 @@ export const Route = createFileRoute("/api/products")({
             name: r.name,
             price: r.price,
             description: r.description,
+            phone: r.phone ?? "",
             images: Array.isArray(r.images) ? r.images : [],
             createdAt: r.created_at.toISOString(),
           }));
@@ -83,6 +87,7 @@ export const Route = createFileRoute("/api/products")({
           name?: string;
           price?: string;
           description?: string;
+          phone?: string;
           images?: string[];
         };
         try {
@@ -94,7 +99,8 @@ export const Route = createFileRoute("/api/products")({
         const name = body.name?.trim();
         const price = body.price?.trim();
         const description = body.description?.trim() ?? "";
-        const images = Array.isArray(body.images) ? body.images.slice(0, 2) : [];
+        const phone = body.phone?.trim() ?? "";
+        const images = Array.isArray(body.images) ? body.images.slice(0, 1) : [];
         const sellerId = body.sellerId?.trim();
         const sellerName = body.sellerName?.trim() || "Fish Keeper";
 
@@ -107,7 +113,7 @@ export const Route = createFileRoute("/api/products")({
 
         const id = randomUUID();
         const createdAt = new Date().toISOString();
-        const item: ProductItem = { id, sellerId, sellerName, name, price, description, images, createdAt };
+        const item: ProductItem = { id, sellerId, sellerName, name, price, description, phone, images, createdAt };
 
         const db = await ensureDb().catch(() => null);
         if (!db) {
@@ -117,9 +123,9 @@ export const Route = createFileRoute("/api/products")({
 
         try {
           await db.query(
-            `INSERT INTO products (id, seller_id, seller_name, name, price, description, images)
-             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
-            [id, sellerId, sellerName, name, price, description, JSON.stringify(images)]
+            `INSERT INTO products (id, seller_id, seller_name, name, price, description, phone, images)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+            [id, sellerId, sellerName, name, price, description, phone, JSON.stringify(images)]
           );
           return Response.json({ ok: true, persisted: true, product: item });
         } catch (err) {
@@ -135,6 +141,7 @@ export const Route = createFileRoute("/api/products")({
           name?: string;
           price?: string;
           description?: string;
+          phone?: string;
           images?: string[];
         };
         try {
@@ -148,7 +155,8 @@ export const Route = createFileRoute("/api/products")({
         const name = body.name?.trim();
         const price = body.price?.trim();
         const description = body.description?.trim() ?? "";
-        const images = Array.isArray(body.images) ? body.images.slice(0, 2) : [];
+        const phone = body.phone?.trim() ?? "";
+        const images = Array.isArray(body.images) ? body.images.slice(0, 1) : [];
 
         if (!id || !sellerId || !name || !price || images.length === 0) {
           return Response.json({ error: "Missing required fields." }, { status: 400 });
@@ -158,17 +166,17 @@ export const Route = createFileRoute("/api/products")({
         if (!db) {
           const idx = memoryProducts.findIndex(p => p.id === id && p.sellerId === sellerId);
           if (idx === -1) return Response.json({ error: "Product not found" }, { status: 404 });
-          memoryProducts[idx] = { ...memoryProducts[idx]!, name, price, description, images };
+          memoryProducts[idx] = { ...memoryProducts[idx]!, name, price, description, phone, images };
           return Response.json({ ok: true, persisted: false, product: memoryProducts[idx] });
         }
 
         try {
           const res = await db.query(
             `UPDATE products
-             SET name = $1, price = $2, description = $3, images = $4::jsonb, updated_at = NOW()
-             WHERE id = $5 AND seller_id = $6
-             RETURNING id, seller_id, seller_name, name, price, description, images, created_at`,
-            [name, price, description, JSON.stringify(images), id, sellerId]
+             SET name = $1, price = $2, description = $3, phone = $4, images = $5::jsonb, updated_at = NOW()
+             WHERE id = $6 AND seller_id = $7
+             RETURNING id, seller_id, seller_name, name, price, description, phone, images, created_at`,
+            [name, price, description, phone, JSON.stringify(images), id, sellerId]
           );
           const r = res.rows[0] as
             | {
@@ -178,6 +186,7 @@ export const Route = createFileRoute("/api/products")({
                 name: string;
                 price: string;
                 description: string;
+                phone: string;
                 images: string[];
                 created_at: Date;
               }
@@ -193,6 +202,7 @@ export const Route = createFileRoute("/api/products")({
               name: r.name,
               price: r.price,
               description: r.description,
+              phone: r.phone ?? "",
               images: Array.isArray(r.images) ? r.images : [],
               createdAt: r.created_at.toISOString(),
             },
