@@ -5,6 +5,22 @@ import { toast } from "sonner";
 import { compressImage, extractVideoFrames } from "@/lib/media-utils";
 import { loadAuthUser, loadFarmProfile } from "@/lib/farm-profile";
 
+function renderMarkdownSimple(text: string) {
+  return text.split("\n").map((line, i) => {
+    const t = line.trim();
+    if (t === "") return <div key={i} className="h-2" />;
+    if (t.startsWith("### ")) return <h3 key={i} className="mt-3 mb-0.5 text-sm font-bold text-primary">{t.slice(4)}</h3>;
+    if (t.startsWith("## ")) return <h2 key={i} className="mt-3 mb-0.5 text-base font-bold text-primary">{t.slice(3)}</h2>;
+    if (t.startsWith("# ")) return <h1 key={i} className="mt-3 mb-0.5 text-lg font-bold text-primary">{t.slice(2)}</h1>;
+    if (/^[-*+] /.test(t)) return <li key={i} className="ml-4 list-disc text-sm leading-relaxed text-primary">{t.slice(2)}</li>;
+    if (/^\d+\. /.test(t)) return <li key={i} className="ml-4 list-decimal text-sm leading-relaxed text-primary">{t.replace(/^\d+\. /, "")}</li>;
+    if (/^[-*_]{3,}$/.test(t)) return <hr key={i} className="my-2 border-body/15" />;
+    if (t.startsWith("⚠️")) return <div key={i} className="my-2 rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-sm font-semibold text-warn">{t}</div>;
+    const parts = t.split(/(\*\*[^*]+\*\*)/g);
+    return <p key={i} className="text-sm leading-relaxed text-primary">{parts.map((p, j) => p.startsWith("**") && p.endsWith("**") ? <strong key={j}>{p.slice(2,-2)}</strong> : p)}</p>;
+  });
+}
+
 export const Route = createFileRoute("/doctor")({
   head: () => ({
     meta: [
@@ -84,7 +100,7 @@ function DoctorPage() {
           messages: [{ role: "user", content }],
           farmProfile: loadFarmProfile(),
         }),
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(120000),
       });
 
       if (!res.ok || !res.body) {
@@ -227,22 +243,8 @@ function DoctorPage() {
               <CheckCircle2 className="size-4" />
               Diagnosis Report
             </div>
-            <div className="space-y-1.5 text-sm leading-relaxed text-primary">
-              {result.split("\n").map((line, i) =>
-                line.trim() === "" ? (
-                  <div key={i} className="h-2" />
-                ) : (
-                  <p key={i}>
-                    {line.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
-                      part.startsWith("**") && part.endsWith("**") ? (
-                        <strong key={idx} className="font-semibold">{part.slice(2, -2)}</strong>
-                      ) : (
-                        part
-                      )
-                    )}
-                  </p>
-                )
-              )}
+            <div className="space-y-0.5">
+              {renderMarkdownSimple(result)}
             </div>
           </section>
         )}

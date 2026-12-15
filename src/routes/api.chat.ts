@@ -92,11 +92,13 @@ export const Route = createFileRoute("/api/chat")({
         const attempts: Array<{ model: string; stripImages: boolean }> = withImages
           ? [
               { model: VISION_MODEL, stripImages: false },
+              { model: VISION_MODEL, stripImages: false }, // retry once
               { model: TEXT_MODELS[0]!, stripImages: true },
               { model: TEXT_MODELS[1]!, stripImages: true },
             ]
           : [
               { model: TEXT_MODELS[0]!, stripImages: false },
+              { model: TEXT_MODELS[0]!, stripImages: false }, // retry once
               { model: TEXT_MODELS[1]!, stripImages: false },
               { model: TEXT_MODELS[2]!, stripImages: false },
             ];
@@ -115,7 +117,7 @@ export const Route = createFileRoute("/api/chat")({
                 "X-Title": "Fish Doctor",
                 Accept: "text/event-stream",
               },
-              signal: AbortSignal.timeout(60000),
+              signal: AbortSignal.timeout(90000),
               body: JSON.stringify({
                 model,
                 messages: [

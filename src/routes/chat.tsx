@@ -302,7 +302,7 @@ function ChatPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: apiMessages, farmProfile: loadFarmProfile() }),
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(120000),
       });
 
       if (!res.ok || !res.body) {
@@ -634,14 +634,130 @@ function ChatPage() {
   );
 }
 
-// ── sub-components ─────────────────────────────────────────────────────────────
-function renderInlineBold(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) =>
-    part.startsWith("**") && part.endsWith("**")
-      ? <strong key={idx} className="font-semibold">{part.slice(2, -2)}</strong>
-      : part
-  );
+// ── Markdown renderer ──────────────────────────────────────────────────────────
+function renderMarkdown(text: string) {
+  const lines = text.split("\n");
+  const elements: React.ReactNode[] = [];
+  let i = 0;
+
+  function inlineFormat(str: string): React.ReactNode {
+    // bold+italic ***text***, bold **text**, italic *text*, inline code `text`
+    const parts = str.split(/(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+    return parts.map((p, idx) => {
+      if (p.startsWith("***") && p.endsWith("***")) return <strong key={idx}><em>{p.slice(3, -3)}</em></strong>;
+      if (p.startsWith("**") && p.endsWith("**")) return <strong key={idx} className="font-semibold">{p.slice(2, -2)}</strong>;
+      if (p.startsWith("*") && p.endsWith("*") && p.length > 2) return <em key={idx}>{p.slice(1, -1)}</em>;
+      if (p.startsWith("`") && p.endsWith("`")) return <code key={idx} className="rounded bg-muted/50 px-1 py-0.5 font-mono text-[13px] text-primary">{p.slice(1, -1)}</code>;
+      return p;
+    });
+  }
+
+  while (i < lines.length) {
+    const line = lines[i]!;
+    const trimmed = line.trim();
+
+    // blank line
+    if (trimmed === "") { elements.push(<div key={i} className="h-2" />); i++; continue; }
+
+    // ### heading
+    if (trimmed.startsWith("### ")) {
+      elements.push(<h3 key={i} className="mt-3 mb-1 text-sm font-bold text-primary">{inlineFormat(trimmed.slice(4))}</h3>);
+      i++; continue;
+    }
+    if (trimmed.startsWith("## ")) {
+      elements.push(<h2 key={i} className="mt-4 mb-1 text-base font-bold text-primary">{inlineFormat(trimmed.slice(3))}</h2>);
+      i++; continue;
+    }
+    if (trimmed.startsWith("# ")) {
+      elements.push(<h1 key={i} className="mt-4 mb-1 text-lg font-bold text-primary">{inlineFormat(trimmed.slice(2))}</h1>);
+      i++; continue;
+    }
+
+    // horizontal rule
+    if (/^[-*_]{3,}$/.test(trimmed)) {
+      elements.push(<hr key={i} className="my-3 border-body/15" />);
+      i++; continue;
+    }
+
+    // table — collect all consecutive table lines
+    if (trimmed.startsWith("|")) {
+      const tableLines: string[] = [];
+      while (i < lines.length && lines[i]!.trim().startsWith("|")) {
+        tableLines.push(lines[i]!.trim());
+        i++;
+      }
+      const rows = tableLines.filter(l => !/^\|[-| :]+\|$/.test(l));
+      if (rows.length > 0) {
+        const parseRow = (r: string) => r.split("|").slice(1, -1).map(c => c.trim());
+        const [header, ...body] = rows;
+        elements.push(
+          <div key={`table-${i}`} className="my-2 overflow-x-auto rounded-xl border border-body/15">
+            <table className="w-full text-[13px]">
+              {header && <thead className="bg-muted/40"><tr>{parseRow(header).map((c, ci) => <th key={ci} className="px-3 py-1.5 text-left font-semibold text-primary">{inlineFormat(c)}</th>)}</tr></thead>}
+              <tbody>{body.map((row, ri) => <tr key={ri} className="border-t border-body/10">{parseRow(row).map((c, ci) => <td key={ci} className="px-3 py-1.5 text-muted-foreground">{inlineFormat(c)}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
+        );
+      }
+      continue;
+    }
+
+    // unordered list — collect consecutive items
+    if (/^[-*+] /.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-*+] /.test(lines[i]!.trim())) {
+        items.push(lines[i]!.trim().slice(2));
+        i++;
+      }
+      elements.push(
+        <ul key={`ul-${i}`} className="my-1.5 space-y-0.5 pl-4">
+          {items.map((item, ii) => (
+            <li key={ii} className="flex gap-2 text-[15px] leading-relaxed text-primary">
+              <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary/60" />
+              <span>{inlineFormat(item)}</span>
+            </li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    // numbered list
+    if (/^\d+\. /.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+\. /.test(lines[i]!.trim())) {
+        items.push(lines[i]!.trim().replace(/^\d+\. /, ""));
+        i++;
+      }
+      elements.push(
+        <ol key={`ol-${i}`} className="my-1.5 space-y-0.5 pl-4">
+          {items.map((item, ii) => (
+            <li key={ii} className="flex gap-2 text-[15px] leading-relaxed text-primary">
+              <span className="shrink-0 font-semibold text-primary/60">{ii + 1}.</span>
+              <span>{inlineFormat(item)}</span>
+            </li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    // ⚠️ warning line — highlight it
+    if (trimmed.startsWith("⚠️")) {
+      elements.push(
+        <div key={i} className="my-2 rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-[14px] font-semibold text-warn">
+          {inlineFormat(trimmed)}
+        </div>
+      );
+      i++; continue;
+    }
+
+    // plain paragraph
+    elements.push(<p key={i} className="text-[15px] leading-relaxed text-primary">{inlineFormat(trimmed)}</p>);
+    i++;
+  }
+
+  return elements;
 }
 
 function MessageBubble({ message }: { message: ChatMessage }) {
@@ -691,12 +807,8 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         </div>
       ) : (
         <>
-          <div className="text-[15px] leading-relaxed text-primary">
-            {message.text.split("\n").map((line, i) => (
-              line.trim() === ""
-                ? <div key={i} className="h-2.5" />
-                : <p key={i} className={i > 0 ? "mt-1" : ""}>{renderInlineBold(line)}</p>
-            ))}
+          <div className="space-y-0.5">
+            {renderMarkdown(message.text)}
           </div>
           <div className="mt-2.5 flex items-center gap-3.5 text-muted-foreground">
             <button onClick={handleCopy} aria-label="Copy response" className="transition-colors hover:text-primary">
