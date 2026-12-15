@@ -14,8 +14,41 @@ export interface ProductItem {
   createdAt: string;
 }
 
-// In-memory fallback only when DATABASE_URL is not configured locally
-const memoryProducts: ProductItem[] = [];
+function mapRow(r: {
+  id: string;
+  seller_id: string;
+  seller_name: string;
+  name: string;
+  price: string;
+  description: string;
+  phone: string;
+  images: string[];
+  created_at: Date;
+}): ProductItem {
+  return {
+    id: r.id,
+    sellerId: r.seller_id,
+    sellerName: r.seller_name,
+    name: r.name,
+    price: r.price,
+    description: r.description,
+    phone: r.phone ?? "",
+    images: Array.isArray(r.images) ? r.images : [],
+    createdAt: r.created_at.toISOString(),
+  };
+}
+
+type ProductRow = {
+  id: string;
+  seller_id: string;
+  seller_name: string;
+  name: string;
+  price: string;
+  description: string;
+  phone: string;
+  images: string[];
+  created_at: Date;
+};
 
 export const Route = createFileRoute("/api/products")({
   server: {
@@ -26,57 +59,26 @@ export const Route = createFileRoute("/api/products")({
 
         const db = await ensureDb().catch(() => null);
         if (!db) {
-          const list = sellerId ? memoryProducts.filter(p => p.sellerId === sellerId) : memoryProducts;
-          return Response.json({ persisted: false, products: list });
+          // No database — return empty list rather than silently losing data
+          return Response.json({ products: [] });
         }
 
         try {
           const res = sellerId
-            ? await db.query<{
-                id: string;
-                seller_id: string;
-                seller_name: string;
-                name: string;
-                price: string;
-                description: string;
-                phone: string;
-                images: string[];
-                created_at: Date;
-              }>(
+            ? await db.query<ProductRow>(
                 `SELECT id, seller_id, seller_name, name, price, description, phone, images, created_at
                  FROM products WHERE seller_id = $1 ORDER BY created_at DESC`,
                 [sellerId]
               )
-            : await db.query<{
-                id: string;
-                seller_id: string;
-                seller_name: string;
-                name: string;
-                price: string;
-                description: string;
-                phone: string;
-                images: string[];
-                created_at: Date;
-              }>(
+            : await db.query<ProductRow>(
                 `SELECT id, seller_id, seller_name, name, price, description, phone, images, created_at
-                 FROM products ORDER BY created_at DESC LIMIT 100`
+                 FROM products ORDER BY created_at DESC LIMIT 200`
               );
 
-          const products: ProductItem[] = res.rows.map(r => ({
-            id: r.id,
-            sellerId: r.seller_id,
-            sellerName: r.seller_name,
-            name: r.name,
-            price: r.price,
-            description: r.description,
-            phone: r.phone ?? "",
-            images: Array.isArray(r.images) ? r.images : [],
-            createdAt: r.created_at.toISOString(),
-          }));
-          return Response.json({ persisted: true, products });
+          return Response.json({ products: res.rows.map(mapRow) });
         } catch (err) {
           console.error("Load products error:", err);
-          return Response.json({ persisted: false, products: [] }, { status: 500 });
+          return Response.json({ products: [] }, { status: 500 });
         }
       },
 
@@ -111,23 +113,33 @@ export const Route = createFileRoute("/api/products")({
           );
         }
 
-        const id = randomUUID();
-        const createdAt = new Date().toISOString();
-        const item: ProductItem = { id, sellerId, sellerName, name, price, description, phone, images, createdAt };
-
         const db = await ensureDb().catch(() => null);
         if (!db) {
-          memoryProducts.unshift(item);
-          return Response.json({ ok: true, persisted: false, product: item });
+          return Response.json(
+            { error: "Database unavailable. Product not saved." },
+            { status: 503 }
+          );
         }
 
         try {
+          const id = randomUUID();
           await db.query(
             `INSERT INTO products (id, seller_id, seller_name, name, price, description, phone, images)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
             [id, sellerId, sellerName, name, price, description, phone, JSON.stringify(images)]
           );
-          return Response.json({ ok: true, persisted: true, product: item });
+          const item: ProductItem = {
+            id,
+            sellerId,
+            sellerName,
+            name,
+            price,
+            description,
+            phone,
+            images,
+            createdAt: new Date().toISOString(),
+          };
+          return Response.json({ ok: true, product: item });
         } catch (err) {
           console.error("Create product error:", err);
           return Response.json({ error: "Could not save product." }, { status: 500 });
@@ -164,49 +176,23 @@ export const Route = createFileRoute("/api/products")({
 
         const db = await ensureDb().catch(() => null);
         if (!db) {
-          const idx = memoryProducts.findIndex(p => p.id === id && p.sellerId === sellerId);
-          if (idx === -1) return Response.json({ error: "Product not found" }, { status: 404 });
-          memoryProducts[idx] = { ...memoryProducts[idx]!, name, price, description, phone, images };
-          return Response.json({ ok: true, persisted: false, product: memoryProducts[idx] });
+          return Response.json(
+            { error: "Database unavailable. Changes not saved." },
+            { status: 503 }
+          );
         }
 
         try {
-          const res = await db.query(
+          const res = await db.query<ProductRow>(
             `UPDATE products
              SET name = $1, price = $2, description = $3, phone = $4, images = $5::jsonb, updated_at = NOW()
              WHERE id = $6 AND seller_id = $7
              RETURNING id, seller_id, seller_name, name, price, description, phone, images, created_at`,
             [name, price, description, phone, JSON.stringify(images), id, sellerId]
           );
-          const r = res.rows[0] as
-            | {
-                id: string;
-                seller_id: string;
-                seller_name: string;
-                name: string;
-                price: string;
-                description: string;
-                phone: string;
-                images: string[];
-                created_at: Date;
-              }
-            | undefined;
-          if (!r) return Response.json({ error: "Product not found" }, { status: 404 });
-          return Response.json({
-            ok: true,
-            persisted: true,
-            product: {
-              id: r.id,
-              sellerId: r.seller_id,
-              sellerName: r.seller_name,
-              name: r.name,
-              price: r.price,
-              description: r.description,
-              phone: r.phone ?? "",
-              images: Array.isArray(r.images) ? r.images : [],
-              createdAt: r.created_at.toISOString(),
-            },
-          });
+          const r = res.rows[0];
+          if (!r) return Response.json({ error: "Product not found." }, { status: 404 });
+          return Response.json({ ok: true, product: mapRow(r) });
         } catch (err) {
           console.error("Update product error:", err);
           return Response.json({ error: "Could not update product." }, { status: 500 });
@@ -223,14 +209,15 @@ export const Route = createFileRoute("/api/products")({
 
         const db = await ensureDb().catch(() => null);
         if (!db) {
-          const idx = memoryProducts.findIndex(p => p.id === id && p.sellerId === sellerId);
-          if (idx !== -1) memoryProducts.splice(idx, 1);
-          return Response.json({ ok: true, persisted: false });
+          return Response.json(
+            { error: "Database unavailable. Could not delete." },
+            { status: 503 }
+          );
         }
 
         try {
           await db.query(`DELETE FROM products WHERE id = $1 AND seller_id = $2`, [id, sellerId]);
-          return Response.json({ ok: true, persisted: true });
+          return Response.json({ ok: true });
         } catch (err) {
           console.error("Delete product error:", err);
           return Response.json({ error: "Could not delete product." }, { status: 500 });
