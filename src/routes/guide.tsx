@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, ChevronRight, Droplets, Fish, Globe, HeartPulse, Search, Utensils } from "lucide-react";
+import { ArrowLeft, BookOpen, Search } from "lucide-react";
 import { loadAuthUser } from "@/lib/farm-profile";
 
 export const Route = createFileRoute("/guide")({
@@ -116,6 +116,15 @@ const FISH_MANUALS: FishManual[] = [
   },
 ];
 
+const SECTIONS = [
+  { key: "origin",   heading: "Where They Come From" },
+  { key: "about",    heading: "About & Behavior" },
+  { key: "water",    heading: "Water & Habitat" },
+  { key: "feeding",  heading: "Feeding & Growth" },
+  { key: "diseases", heading: "Diseases & Care" },
+  { key: "breeding", heading: "Breeding & Stocking" },
+] as const;
+
 function GuidePage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
@@ -134,93 +143,56 @@ function GuidePage() {
       )
     : FISH_MANUALS;
 
+  /* ── Detail note view ── */
   if (selected) {
     return (
       <div className="min-h-dvh bg-background font-sans text-foreground">
-        <div className="mx-auto min-h-dvh max-w-[420px] bg-linear-to-b from-surface to-background px-4 pt-5 pb-10">
-          <header className="flex items-center gap-3">
+        <div className="mx-auto min-h-dvh max-w-[420px] px-4 pt-5 pb-10">
+          {/* Header */}
+          <header className="flex items-center gap-3 mb-6">
             <button
               type="button"
               onClick={() => setSelected(null)}
               aria-label="Back to list"
-              className="grid size-9 place-items-center rounded-full bg-card text-primary shadow-soft"
+              className="grid size-9 place-items-center rounded-full bg-card text-primary shadow-soft shrink-0"
             >
               <ArrowLeft className="size-5" />
             </button>
             <div>
-              <h1 className="font-display text-lg font-bold text-primary">{selected.name}</h1>
+              <h1 className="text-xl font-bold text-primary">{selected.name}</h1>
               <p className="text-xs italic text-muted-foreground">{selected.scientific}</p>
             </div>
           </header>
 
-          <div className="mt-5 space-y-3">
-            <section className="rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
-              <div className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-mind">
-                <Globe className="size-4" />
-                Where They Come From
+          {/* Note body */}
+          <div className="space-y-5">
+            {SECTIONS.map(({ key, heading }) => (
+              <div key={key}>
+                <h2 className="text-sm font-bold text-primary mb-1">{heading}</h2>
+                <p className="text-sm text-foreground leading-relaxed">{selected[key]}</p>
               </div>
-              <p className="text-sm leading-relaxed text-primary">{selected.origin}</p>
-            </section>
-
-            <section className="rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
-              <div className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-mind">
-                <Fish className="size-4" />
-                About &amp; Behavior
-              </div>
-              <p className="text-sm leading-relaxed text-primary">{selected.about}</p>
-            </section>
-
-            <section className="rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
-              <div className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-mind">
-                <Droplets className="size-4" />
-                Water &amp; Habitat
-              </div>
-              <p className="text-sm leading-relaxed text-primary">{selected.water}</p>
-            </section>
-
-            <section className="rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
-              <div className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-mind">
-                <Utensils className="size-4" />
-                Feeding &amp; Growth
-              </div>
-              <p className="text-sm leading-relaxed text-primary">{selected.feeding}</p>
-            </section>
-
-            <section className="rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
-              <div className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-urgent">
-                <HeartPulse className="size-4" />
-                Diseases &amp; Care
-              </div>
-              <p className="text-sm leading-relaxed text-primary">{selected.diseases}</p>
-            </section>
-
-            <section className="rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
-              <div className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-mind">
-                <BookOpen className="size-4" />
-                Breeding &amp; Stocking
-              </div>
-              <p className="text-sm leading-relaxed text-primary">{selected.breeding}</p>
-            </section>
+            ))}
           </div>
         </div>
       </div>
     );
   }
 
+  /* ── List view ── */
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">
-      <div className="mx-auto min-h-dvh max-w-[420px] bg-linear-to-b from-surface to-background px-4 pt-5 pb-10">
-        <header className="flex items-center gap-3">
-          <Link to="/" aria-label="Back" className="grid size-9 place-items-center rounded-full bg-card text-primary shadow-soft">
+      <div className="mx-auto min-h-dvh max-w-[420px] px-4 pt-5 pb-10">
+        <header className="flex items-center gap-3 mb-4">
+          <Link to="/" aria-label="Back" className="grid size-9 place-items-center rounded-full bg-card text-primary shadow-soft shrink-0">
             <ArrowLeft className="size-5" />
           </Link>
           <div className="flex items-center gap-2">
             <BookOpen className="size-5 text-mind" />
-            <h1 className="font-display text-lg font-bold text-primary">Fish Guide</h1>
+            <h1 className="text-lg font-bold text-primary">Fish Guide</h1>
           </div>
         </header>
 
-        <div className="relative mt-4">
+        <div className="relative mb-4">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
@@ -231,27 +203,23 @@ function GuidePage() {
           />
         </div>
 
-        <div className="mt-4 space-y-2.5">
+        <ul className="divide-y divide-body/10">
           {filtered.map(fish => (
-            <button
-              key={fish.id}
-              type="button"
-              onClick={() => setSelected(fish)}
-              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-body/15 bg-card px-4 py-3.5 text-left shadow-soft transition-transform active:scale-[0.99]"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-mind/15 text-mind">
-                  <Fish className="size-5" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-primary">{fish.name}</p>
-                  <p className="truncate text-xs italic text-muted-foreground">{fish.scientific}</p>
+            <li key={fish.id}>
+              <button
+                type="button"
+                onClick={() => setSelected(fish)}
+                className="flex w-full items-center justify-between py-3 text-left"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-primary">{fish.name}</p>
+                  <p className="text-xs italic text-muted-foreground">{fish.scientific}</p>
                 </div>
-              </div>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-            </button>
+                <span className="text-muted-foreground text-lg leading-none">›</span>
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </div>
   );
