@@ -44,13 +44,13 @@ export function formatPrice(raw: string): { symbol: string; amount: string } {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <label className="block text-xs font-medium text-gray-500">{label}</label>
+      <label className="block text-xs font-medium text-muted-foreground">{label}</label>
       {children}
     </div>
   );
 }
 
-const inputCls = "w-full border-b border-gray-200 bg-transparent py-2 text-sm text-gray-900 outline-none focus:border-gray-500 placeholder:text-gray-300";
+const inputCls = "w-full border-b border-body/20 bg-transparent py-2 text-sm text-primary outline-none focus:border-primary placeholder:text-muted-foreground/50";
 
 function SellPage() {
   const navigate = useNavigate();
@@ -165,17 +165,17 @@ function SellPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-white font-sans text-gray-900">
-      <div className="mx-auto min-h-dvh max-w-[420px]">
+    <div className="min-h-dvh bg-background font-sans text-foreground">
+      <div className="mx-auto min-h-dvh max-w-[420px] bg-linear-to-b from-surface to-background">
         <main className="px-5 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))]">
 
           {/* Header */}
           <div className="flex items-center justify-between mb-6">
-            <h1 className="text-lg font-bold text-gray-900">
+            <h1 className="text-lg font-bold text-primary">
               {editingId ? "Edit listing" : "New listing"}
             </h1>
             {editingId && (
-              <button type="button" onClick={resetForm} className="text-xs text-gray-400 hover:text-gray-600">
+              <button type="button" onClick={resetForm} className="text-xs text-muted-foreground hover:text-primary">
                 Cancel
               </button>
             )}
@@ -185,9 +185,9 @@ function SellPage() {
 
             {/* Photo */}
             <div>
-              <p className="text-xs font-medium text-gray-500 mb-2">Photo</p>
+              <p className="text-xs font-medium text-muted-foreground mb-2">Photo</p>
               {images[0] ? (
-                <div className="relative w-full h-44 rounded-xl overflow-hidden bg-gray-100">
+                <div className="relative w-full h-44 rounded-xl overflow-hidden bg-muted/30">
                   <img src={images[0]} alt="" className="w-full h-full object-cover" />
                   <button
                     type="button"
@@ -202,7 +202,7 @@ function SellPage() {
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="flex w-full h-32 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 text-gray-400 hover:bg-gray-100"
+                  className="flex w-full h-32 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-body/20 bg-card text-muted-foreground hover:bg-muted/30"
                 >
                   <Camera className="size-6" />
                   <span className="text-xs">Tap to add photo</span>
@@ -227,7 +227,7 @@ function SellPage() {
                 <select
                   value={currency}
                   onChange={e => setCurrency(e.target.value)}
-                  className="border-b border-gray-200 bg-transparent py-2 text-sm font-semibold text-gray-700 outline-none focus:border-gray-500"
+                  className="border-b border-body/20 bg-transparent py-2 text-sm font-semibold text-primary outline-none focus:border-primary"
                 >
                   {CURRENCIES.map(c => (
                     <option key={c.code} value={c.symbol}>{c.symbol} {c.label}</option>
@@ -260,12 +260,12 @@ function SellPage() {
                 placeholder="e.g. 0244123456"
                 className={inputCls}
               />
-              <p className="text-[10px] text-gray-400 mt-1">Buyers will message you here.</p>
+              <p className="text-[10px] text-muted-foreground mt-1">Buyers will message you here.</p>
             </Field>
 
             <button
               type="submit" disabled={saving}
-              className="w-full rounded-xl bg-gray-900 py-3 text-sm font-semibold text-white active:opacity-80 disabled:opacity-40"
+              className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground active:opacity-80 disabled:opacity-40"
             >
               {saving ? "Saving…" : editingId ? "Save changes" : "Post listing"}
             </button>
@@ -273,16 +273,16 @@ function SellPage() {
 
           {/* My listings */}
           <section className="mt-8">
-            <h2 className="text-sm font-semibold text-gray-500 mb-3">
+            <h2 className="text-sm font-semibold text-muted-foreground mb-3">
               My listings {listings.length > 0 && `(${listings.length})`}
             </h2>
 
             {loadingList ? (
-              <p className="text-xs text-gray-400">Loading…</p>
+              <p className="text-xs text-muted-foreground">Loading…</p>
             ) : listings.length === 0 ? (
-              <p className="text-xs text-gray-400">Nothing posted yet.</p>
+              <p className="text-xs text-muted-foreground">Nothing posted yet.</p>
             ) : (
-              <ul className="divide-y divide-gray-100">
+              <ul className="divide-y divide-body/10">
                 {listings.map(item => {
                   const { symbol, amount: amt } = formatPrice(item.price);
                   return (
@@ -290,23 +290,23 @@ function SellPage() {
                       {item.images[0] ? (
                         <img src={item.images[0]} alt={item.name} className="size-12 shrink-0 rounded-lg object-cover" />
                       ) : (
-                        <div className="size-12 shrink-0 rounded-lg bg-gray-100" />
+                        <div className="size-12 shrink-0 rounded-lg bg-muted/30" />
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-gray-900">{item.name}</p>
-                        <p className="text-xs text-gray-500">{symbol}{amt}</p>
+                        <p className="truncate text-sm font-semibold text-primary">{item.name}</p>
+                        <p className="text-xs text-muted-foreground">{symbol}{amt}</p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button" onClick={() => startEdit(item)}
-                          className="grid size-7 place-items-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200"
+                          className="grid size-7 place-items-center rounded-full bg-muted/30 text-muted-foreground hover:bg-muted/50"
                           aria-label="Edit"
                         >
                           <Pencil className="size-3.5" />
                         </button>
                         <button
                           type="button" onClick={() => void handleDelete(item.id)}
-                          className="grid size-7 place-items-center rounded-full bg-red-50 text-red-400 hover:bg-red-100"
+                          className="grid size-7 place-items-center rounded-full bg-urgent/10 text-urgent hover:bg-urgent/20"
                           aria-label="Delete"
                         >
                           <Trash2 className="size-3.5" />
