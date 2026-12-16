@@ -1,10 +1,10 @@
 ﻿import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Fish, TrendingUp, Utensils, BookOpen, Sun, Moon, CloudRain, Sunset } from "lucide-react";
+import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Fish, TrendingUp, BookOpen, Sun, Moon, CloudRain, Sunset, X } from "lucide-react";
 import { toast } from "sonner";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
-import { requestNotificationPermission, scheduleNotifications } from "@/hooks/use-notifications";
+import { requestNotificationPermission, scheduleNotifications, loadInbox, markInboxRead, getUnreadCount, type InboxItem } from "@/hooks/use-notifications";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Fish Doctor" }, { name: "description", content: "Fish Doctor — AI fish care, local weather and feeding reminders." }, { property: "og:title", content: "Fish Doctor" }, { property: "og:description", content: "Fish Doctor — AI fish care and disease detection." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -12,10 +12,9 @@ export const Route = createFileRoute("/")({
 });
 const nav = [{ label: "Summary", Icon: Home, to: "/" }, { label: "AI Chat", Icon: MessageCircle, to: "/chat" }, { label: "Shop", Icon: ShoppingBag, to: "/shop" }, { label: "Sell", Icon: Store, to: "/sell" }, { label: "Settings", Icon: Settings, to: "/settings" }];
 const actions = [
-  { label: "Fish Doctor", Icon: Fish, color: "bg-mind/15 text-mind", to: "/doctor" },
-  { label: "Market Price", Icon: TrendingUp, color: "bg-warn/15 text-warn", to: "/market" },
-  { label: "Fish Guide", Icon: BookOpen, color: "bg-body/15 text-body", to: "/guide" },
-  { label: "Feeding Plan", Icon: Utensils, color: "bg-body/15 text-body", to: "/chat" },
+  { label: "Fish Doctor", Icon: Fish, to: "/doctor" },
+  { label: "Market Price", Icon: TrendingUp, to: "/market" },
+  { label: "Fish Guide", Icon: BookOpen, to: "/guide" },
 ];
 const periodTitles: Record<Period, string> = { morning: "Fresh Morning", afternoon: "Sunny Afternoon", sunset: "Golden Sunset", evening: "Peaceful Evening", night: "Quiet Night" };
 
@@ -43,6 +42,9 @@ function Index() {
   const [trialStart, setTrialStart] = useState<number | null>(null);
   const [trialNow, setTrialNow] = useState(0);
   const [notifGranted, setNotifGranted] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [inbox, setInbox] = useState<InboxItem[]>([]);
+  const [unread, setUnread] = useState(0);
   useEffect(() => {
     const user = loadAuthUser();
     if (!user) {
@@ -84,6 +86,9 @@ function Index() {
   useEffect(() => { setNow(new Date()); setAuto(!window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
   useEffect(() => {
     if ("Notification" in window) setNotifGranted(Notification.permission === "granted");
+    // Load inbox on mount
+    setInbox(loadInbox());
+    setUnread(getUnreadCount());
   }, []);
   useEffect(() => {
     const stored = Number(window.localStorage.getItem(TRIAL_STORAGE_KEY));
@@ -109,6 +114,8 @@ function Index() {
         rainHours: rainWithinThreeHours(weatherData, Date.now() / 1000) ?? (rainyCode(weatherData.current.weather_code) ? 0 : null),
         tempC: weatherData.current.temperature_2m,
       });
+      // Refresh unread badge
+      setUnread(getUnreadCount());
     } catch { setForecast(null); setError("Weather couldn’t be updated. Please try again. Rain forecasts are unavailable."); }
     finally { setBusy(false); }
   }
@@ -152,7 +159,28 @@ function Index() {
         <main className="px-4 pt-5 pb-[calc(90px+env(safe-area-inset-bottom))]">
           <header className="flex items-center justify-between">
             <div className="flex items-center gap-3"><img src={farmProfile?.profileImage || "/logo.png"} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="truncate font-display text-[20px] font-bold tracking-tight text-primary">{brandTitle}</span></div>
-            <div className="flex gap-2"><button aria-label="Customer service" className="grid size-9 place-items-center rounded-full bg-card/70"><Headset className="size-5" /></button><button aria-label="Notifications" onClick={() => { void requestNotificationPermission().then(granted => { setNotifGranted(granted); if (granted) toast.success("Notifications on! We'll alert you about rain and your fish."); else toast("Allow notifications in your browser settings."); }); }} className={`grid size-9 place-items-center rounded-full bg-card/70 ${notifGranted ? "text-mind" : ""}`}><Bell className="size-5" /></button></div>
+            <div className="flex gap-2">
+              <button aria-label="Customer service" className="grid size-9 place-items-center rounded-full bg-card/70"><Headset className="size-5" /></button>
+              <button
+                aria-label="Notifications"
+                onClick={() => {
+                  setInboxOpen(true);
+                  setInbox(loadInbox());
+                  markInboxRead();
+                  setUnread(0);
+                  // Also request permission if not yet granted
+                  if ("Notification" in window && Notification.permission === "default") {
+                    void requestNotificationPermission().then(g => setNotifGranted(g));
+                  }
+                }}
+                className="relative grid size-9 place-items-center rounded-full bg-card/70"
+              >
+                <Bell className={`size-5 ${notifGranted ? "text-mind" : ""}`} />
+                {unread > 0 && (
+                  <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-urgent" />
+                )}
+              </button>
+            </div>
           </header>
           <p className="mt-6 text-center text-sm font-medium">Good {period === "sunset" ? "evening" : period} {period === "night" ? "🌙" : "☀️"}</p>
           <h1 className="mt-2 whitespace-nowrap text-center font-display text-[clamp(14px,4.6vw,19px)] font-bold leading-tight text-primary">Healthy fish, a thriving pond.</h1>
@@ -202,10 +230,49 @@ function Index() {
             </div>
           </section>
           <h2 className="mt-5 font-display text-base font-bold text-primary">Quick Actions</h2>
-          <div className="mt-2 grid grid-cols-2 gap-2.5">{actions.map(({ label, to }) => <Link key={label} to={to} className="rounded-2xl border border-body/10 bg-card px-4 py-4 text-left shadow-soft transition-transform active:scale-[0.98]"><p className="text-[14px] font-semibold leading-snug text-primary">{label}</p></Link>)}</div>
+          <div className="mt-2 grid grid-cols-3 gap-2.5">{actions.map(({ label, to }) => <Link key={label} to={to} className="rounded-2xl border border-body/10 bg-card px-4 py-4 text-left shadow-soft transition-transform active:scale-[0.98]"><p className="text-[14px] font-semibold leading-snug text-primary">{label}</p></Link>)}</div>
 
         </main>
         <nav aria-label="Main navigation" className="fixed bottom-0 left-1/2 z-50 grid w-full max-w-[420px] -translate-x-1/2 grid-cols-5 rounded-t-3xl bg-primary px-2 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">{nav.map(({ label, Icon, to }) => { const active = label === "Summary"; return <Link key={label} to={to} aria-current={active ? "page" : undefined} className={`flex min-h-10 flex-col items-center justify-center gap-1 text-[10px] ${active ? "text-primary-foreground" : "text-primary-foreground/55"}`}><Icon className="size-5" />{label}</Link>; })}</nav>
+
+        {/* Notification inbox panel */}
+        {inboxOpen && (
+          <div className="fixed inset-0 z-50 flex flex-col bg-black/40" onClick={() => setInboxOpen(false)}>
+            <div
+              className="mt-auto w-full max-w-[420px] mx-auto max-h-[75dvh] flex flex-col rounded-t-3xl bg-background"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-body/10">
+                <h2 className="text-base font-bold text-primary">Notifications</h2>
+                <button type="button" onClick={() => setInboxOpen(false)} className="grid size-8 place-items-center rounded-full bg-card text-muted-foreground">
+                  <X className="size-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto pb-8">
+                {inbox.length === 0 ? (
+                  <div className="py-16 text-center">
+                    <p className="text-sm font-semibold text-primary">No notifications yet</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Weather alerts and check-ins will appear here.</p>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-body/10 px-5">
+                    {inbox.map(item => (
+                      <li key={item.id} className="py-3">
+                        <p className="text-sm font-semibold text-primary">{item.title}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{item.body}</p>
+                        <p className="text-[10px] text-muted-foreground/60 mt-1">
+                          {new Date(item.ts).toLocaleDateString([], { month: "short", day: "numeric" })}
+                          {" · "}
+                          {new Date(item.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,33 +1,74 @@
 /**
  * useNotifications
- * Manages push/local notification permission and schedules:
- *  1. Weather alerts (rain coming in ≤3 hours)
- *  2. Chat follow-up (once if the user had an AI chat and hasn't opened the app in >2 hours)
- *  3. Daily check-in (once per day, at a reasonable hour)
+ * - Schedules weather / chat follow-up / daily check-in notifications
+ * - Maintains an in-app inbox stored in localStorage
+ * - SW still fires real OS push notifications when app is closed
  */
 
 const STORAGE_KEYS = {
   lastWeatherNotif: "fd-notif-weather",
   lastChatNotif:    "fd-notif-chat",
   lastDailyNotif:   "fd-notif-daily",
-  lastChatActive:   "fd-chat-active",   // set by chat page when user sends a message
-  permissionAsked:  "fd-notif-asked",
+  lastChatActive:   "fd-chat-active",
+  inbox:            "fd-notif-inbox",
+  inboxRead:        "fd-notif-inbox-read",
 };
 
+export interface InboxItem {
+  id: string;
+  title: string;
+  body: string;
+  ts: number;
+  url: string;
+}
+
 function getStored(key: string): number {
-  return Number(localStorage.getItem(key) ?? "0");
+  try { return Number(localStorage.getItem(key) ?? "0"); } catch { return 0; }
 }
 function setStored(key: string): void {
-  localStorage.setItem(key, String(Date.now()));
+  try { localStorage.setItem(key, String(Date.now())); } catch {}
+}
+
+export function loadInbox(): InboxItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.inbox);
+    return raw ? (JSON.parse(raw) as InboxItem[]) : [];
+  } catch { return []; }
+}
+
+export function saveInbox(items: InboxItem[]) {
+  try { localStorage.setItem(STORAGE_KEYS.inbox, JSON.stringify(items.slice(0, 50))); } catch {}
+}
+
+export function pushInboxItem(item: Omit<InboxItem, "id" | "ts">) {
+  const inbox = loadInbox();
+  const newItem: InboxItem = { ...item, id: crypto.randomUUID(), ts: Date.now() };
+  saveInbox([newItem, ...inbox]);
+  return newItem;
+}
+
+export function markInboxRead() {
+  try { localStorage.setItem(STORAGE_KEYS.inboxRead, String(Date.now())); } catch {}
+}
+
+export function getUnreadCount(): number {
+  try {
+    const readAt = Number(localStorage.getItem(STORAGE_KEYS.inboxRead) ?? "0");
+    return loadInbox().filter(i => i.ts > readAt).length;
+  } catch { return 0; }
 }
 
 function sendLocal(title: string, body: string, tag: string, url = "/") {
+  // Add to in-app inbox
+  pushInboxItem({ title, body, url });
+
+  // Fire real OS notification via SW (works even when app is in background)
   if (!("serviceWorker" in navigator)) return;
   navigator.serviceWorker.ready.then(reg => {
     if (reg.active) {
       reg.active.postMessage({ type: "SHOW_NOTIFICATION", title, body, tag, url });
     }
-  });
+  }).catch(() => {});
 }
 
 export function markChatActive() {
@@ -42,16 +83,15 @@ export async function requestNotificationPermission(): Promise<boolean> {
   return result === "granted";
 }
 
-interface WeatherInfo {
-  rainHours: number | null; // null = no rain, 0 = raining now, N = in N hours
+export interface WeatherInfo {
+  rainHours: number | null;
   tempC: number | null;
 }
 
 export function scheduleNotifications(weather: WeatherInfo) {
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
-
   const now = Date.now();
 
+  // Always add to inbox regardless of OS permission
   // 1. Weather alert — max once per 3 hours
   const lastWeather = getStored(STORAGE_KEYS.lastWeatherNotif);
   const weatherCooldown = 3 * 60 * 60 * 1000;
@@ -68,38 +108,31 @@ export function scheduleNotifications(weather: WeatherInfo) {
     }
   }
 
-  // 2. Chat follow-up — if user had a chat session >2h ago but <24h ago, send once
+  // 2. Chat follow-up
   const lastChat = getStored(STORAGE_KEYS.lastChatActive);
   const lastChatNotif = getStored(STORAGE_KEYS.lastChatNotif);
   const twoHours = 2 * 60 * 60 * 1000;
   const oneDay   = 24 * 60 * 60 * 1000;
-  if (
-    lastChat > 0 &&
-    now - lastChat > twoHours &&
-    now - lastChat < oneDay &&
-    now - lastChatNotif > oneDay
-  ) {
-    const followUps = [
+  if (lastChat > 0 && now - lastChat > twoHours && now - lastChat < oneDay && now - lastChatNotif > oneDay) {
+    const msgs = [
       "Hey, how did it go? Did your fish improve? 🐟",
       "Just checking — how are your fish doing after our chat? 🐠",
-      "Did those steps work out? Let me know if you need more help 👋",
+      "Did those steps work out? Let us know if you need more help 👋",
     ];
-    const msg = followUps[Math.floor(Math.random() * followUps.length)]!;
-    sendLocal("Fish Doctor", msg, "chat-followup", "/chat");
+    sendLocal("Fish Doctor", msgs[Math.floor(Math.random() * msgs.length)]!, "chat-followup", "/chat");
     setStored(STORAGE_KEYS.lastChatNotif);
   }
 
-  // 3. Daily check-in — once per day, only between 7am-9am local time
+  // 3. Daily check-in — once per day, 7am–9am
   const lastDaily = getStored(STORAGE_KEYS.lastDailyNotif);
   const hour = new Date().getHours();
   if (now - lastDaily > oneDay && hour >= 7 && hour < 9) {
-    const greetings = [
+    const msgs = [
       "Good morning! Time to check on your fish 🌅",
       "Morning! How's the pond looking today? 🌊",
       "Start your day right — a quick pond check goes a long way 🐟",
     ];
-    const msg = greetings[Math.floor(Math.random() * greetings.length)]!;
-    sendLocal("Good Morning", msg, "daily-checkin", "/");
+    sendLocal("Good Morning", msgs[Math.floor(Math.random() * msgs.length)]!, "daily-checkin", "/");
     setStored(STORAGE_KEYS.lastDailyNotif);
   }
 }
