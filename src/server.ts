@@ -23,6 +23,7 @@ async function getServerEntry(): Promise<ServerEntry> {
 async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
+  console.error("SSR_500_RESPONSE content-type:", contentType, "status:", response.status);
   if (!contentType.includes("application/json")) return response;
 
   const body = await response.clone().text();
@@ -54,7 +55,12 @@ export default {
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
-      console.error(error);
+      console.error("SSR_CRASH_ERROR:", error);
+      if (error instanceof Error) {
+        console.error("SSR_CRASH_MESSAGE:", error.message);
+        console.error("SSR_CRASH_STACK:", error.stack);
+        if (error.cause) console.error("SSR_CRASH_CAUSE:", error.cause);
+      }
       return new Response(renderErrorPage(), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },
