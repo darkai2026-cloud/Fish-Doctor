@@ -13,6 +13,5 @@ export default defineConfig({
   tanstackStart: {
     server: { entry: "server" },
   },
-  // Use node-server preset when building for Render (set NITRO_PRESET=node-server in env)
-  nitro: process.env["NITRO_PRESET"] === "node-server" ? { preset: "node-server" } : undefined,
+  nitro: { preset: "node-server" },
 });
