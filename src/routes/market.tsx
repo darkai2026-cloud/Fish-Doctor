@@ -116,35 +116,32 @@ function MarketPage() {
           ))}
         </div>
 
-        <div className="mt-4 space-y-2.5">
+        <div className="mt-4">
           {loading && items.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">Checking live prices…</p>
           ) : filtered.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">No matching prices found.</p>
           ) : (
-            filtered.map((item, idx) => (
-              <div
-                key={idx}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-body/15 bg-card px-4 py-3 shadow-soft"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-primary">{item.name}</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {item.unit} · {item.source}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-sm font-bold text-primary">{item.price}</span>
-                  {item.trend === "up" ? (
-                    <TrendingUp className="size-4 text-warn" />
-                  ) : item.trend === "down" ? (
-                    <TrendingDown className="size-4 text-mind" />
-                  ) : (
-                    <Minus className="size-4 text-muted-foreground" />
-                  )}
-                </div>
-              </div>
-            ))
+            <ul className="divide-y divide-body/10">
+              {filtered.map((item, idx) => (
+                <li key={idx} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-primary">{item.name}</p>
+                    <p className="text-xs text-muted-foreground">{item.unit} · {item.source}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="text-sm font-bold text-primary">{item.price}</span>
+                    {item.trend === "up" ? (
+                      <TrendingUp className="size-4 text-warn" />
+                    ) : item.trend === "down" ? (
+                      <TrendingDown className="size-4 text-mind" />
+                    ) : (
+                      <Minus className="size-4 text-muted-foreground" />
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </div>

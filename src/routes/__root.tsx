@@ -122,7 +122,21 @@ function RootShell({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: `
           if ('serviceWorker' in navigator) {
             window.addEventListener('load', function() {
-              navigator.serviceWorker.register('/sw.js');
+              navigator.serviceWorker.register('/sw.js').then(function(reg) {
+                // Auto-request notification permission after a short delay
+                setTimeout(function() {
+                  if ('Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission().then(function(perm) {
+                      // Register periodic sync if granted and supported
+                      if (perm === 'granted' && 'periodicSync' in reg) {
+                        reg.periodicSync.register('fish-doctor-checkin', { minInterval: 24 * 60 * 60 * 1000 }).catch(function(){});
+                      }
+                    });
+                  } else if (Notification.permission === 'granted' && 'periodicSync' in reg) {
+                    reg.periodicSync.register('fish-doctor-checkin', { minInterval: 24 * 60 * 60 * 1000 }).catch(function(){});
+                  }
+                }, 3000);
+              });
             });
           }
         `}} />

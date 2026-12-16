@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
-  Send, Fish, Plus, Trash2,
+  Send, Plus, Trash2,
   ChevronDown, X, AlertCircle, ArrowLeft,
   Copy, Check, ThumbsUp, ThumbsDown, Share,
   SquarePen, History, Play,
@@ -511,9 +511,6 @@ function ChatPage() {
           {/* empty state */}
           {active.messages.length === 0 && !streaming && (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-              <span className="grid size-14 place-items-center rounded-full bg-mind/15 text-mind">
-                <Fish className="size-7" />
-              </span>
               <div>
                 <p className="text-sm font-semibold text-primary">Ask me anything</p>
                 <p className="mt-1 max-w-[220px] text-[12px] leading-relaxed text-muted-foreground">
