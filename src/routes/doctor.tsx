@@ -99,6 +99,7 @@ function DoctorPage() {
 
   const [history, setHistory] = useState<DiagnosisItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
   const [selected, setSelected] = useState<DiagnosisItem | null>(null);
 
   const user = loadAuthUser();
@@ -108,18 +109,22 @@ function DoctorPage() {
   }, [navigate, user]);
 
   const fetchHistory = useCallback(async () => {
-    if (!user) return;
+    const auth = loadAuthUser();
+    if (!auth) return;
     setLoadingHistory(true);
+    setHistoryError(false);
     try {
-      const res = await fetch(`/api/diagnoses?userId=${encodeURIComponent(user.id)}`);
+      const res = await fetch(`/api/diagnoses?userId=${encodeURIComponent(auth.id)}`);
+      if (!res.ok) throw new Error("Failed");
       const data = (await res.json()) as { diagnoses?: DiagnosisItem[] };
       setHistory(data.diagnoses ?? []);
     } catch {
       setHistory([]);
+      setHistoryError(true);
     } finally {
       setLoadingHistory(false);
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     if (view === "history") void fetchHistory();
@@ -196,20 +201,23 @@ function DoctorPage() {
 
       if (accumulated && user) {
         // Save to diagnoses DB
-        void fetch("/api/diagnoses", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: user.id,
-            notes: notes.trim() || (media?.kind === "video" ? "Video health check" : media ? "Photo health check" : ""),
-            hasImage: !!media,
-            result: accumulated,
-          }),
-        }).then(r => r.json() as Promise<{ diagnosis?: DiagnosisItem }>)
-          .then(data => {
-            if (data.diagnosis) setHistory(prev => [data.diagnosis!, ...prev]);
-          })
-          .catch(() => {});
+        const auth = loadAuthUser();
+        if (auth) {
+          void fetch("/api/diagnoses", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              userId: auth.id,
+              notes: notes.trim() || (media?.kind === "video" ? "Video health check" : media ? "Photo health check" : ""),
+              hasImage: !!media,
+              result: accumulated,
+            }),
+          }).then(r => r.json() as Promise<{ diagnosis?: DiagnosisItem }>)
+            .then(data => {
+              if (data.diagnosis) setHistory(prev => [data.diagnosis!, ...prev]);
+            })
+            .catch(() => {});
+        }
       }
     } catch {
       toast.error("Could not complete diagnosis. Please try again.");
@@ -219,9 +227,10 @@ function DoctorPage() {
   }
 
   async function deleteDiagnosis(id: string) {
-    if (!user) return;
+    const auth = loadAuthUser();
+    if (!auth) return;
     try {
-      await fetch(`/api/diagnoses?id=${encodeURIComponent(id)}&userId=${encodeURIComponent(user.id)}`, { method: "DELETE" });
+      await fetch(`/api/diagnoses?id=${encodeURIComponent(id)}&userId=${encodeURIComponent(auth.id)}`, { method: "DELETE" });
       setHistory(prev => prev.filter(d => d.id !== id));
       if (selected?.id === id) { setSelected(null); setView("history"); }
       toast.success("Deleted.");
@@ -291,10 +300,23 @@ function DoctorPage() {
           <div className="mt-5">
             {loadingHistory ? (
               <p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
+            ) : historyError ? (
+              <div className="mt-16 text-center px-4">
+                <p className="text-sm font-semibold text-urgent">Could not load history</p>
+                <p className="mt-1 text-xs text-muted-foreground">Check your connection and try again.</p>
+                <button type="button" onClick={() => void fetchHistory()} className="mt-4 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Retry</button>
+              </div>
             ) : history.length === 0 ? (
-              <div className="mt-8 text-center">
+              <div className="mt-16 text-center px-4">
                 <p className="text-sm font-semibold text-primary">No diagnoses yet</p>
-                <p className="mt-1 text-xs text-muted-foreground">Your Fish Doctor reports will appear here.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Run a Fish Doctor check and your reports will appear here.</p>
+                <button
+                  type="button"
+                  onClick={() => setView("form")}
+                  className="mt-5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+                >
+                  Start a diagnosis
+                </button>
               </div>
             ) : (
               <ul className="divide-y divide-body/10">
