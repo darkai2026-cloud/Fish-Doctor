@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
 import { requestNotificationPermission, scheduleNotifications, loadInbox, markInboxRead, getUnreadCount, fetchAndMergeBroadcasts, type InboxItem } from "@/hooks/use-notifications";
+import { getMarketCache, fetchMarketPrices, isCacheStale } from "@/lib/market-cache";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Fish Doctor" }, { name: "description", content: "Fish Doctor — AI fish care, local weather and feeding reminders." }, { property: "og:title", content: "Fish Doctor" }, { property: "og:description", content: "Fish Doctor — AI fish care and disease detection." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -96,6 +97,10 @@ function Index() {
         setUnread(getUnreadCount());
       }
     });
+    // Pre-fetch market prices in background so market page opens instantly
+    const farmProf = loadFarmProfile();
+    const loc = farmProf?.locationLabel || "Ghana";
+    if (isCacheStale()) void fetchMarketPrices(loc).catch(() => {});
   }, []);
   useEffect(() => {
     const stored = Number(window.localStorage.getItem(TRIAL_STORAGE_KEY));

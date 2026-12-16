@@ -16,7 +16,14 @@ export function periodAt(hour: number, now: number, sunset?: number): Period {
   return "night";
 }
 export function rainWithinThreeHours(forecast: Forecast, now: number) {
-  const index = forecast.hourly.time.findIndex((time, i) => time >= now && time <= now + 10800 && ((forecast.hourly.precipitation_probability[i] ?? 0) >= 50 || (forecast.hourly.precipitation[i] ?? 0) >= 0.1));
+  // Only alert if probability ≥ 70% AND precipitation ≥ 1mm — avoids false positives
+  const index = forecast.hourly.time.findIndex(
+    (time, i) =>
+      time >= now &&
+      time <= now + 10800 &&
+      (forecast.hourly.precipitation_probability[i] ?? 0) >= 70 &&
+      (forecast.hourly.precipitation[i] ?? 0) >= 1.0
+  );
   if (index < 0) return null;
   return Math.max(1, Math.ceil(((forecast.hourly.time[index] ?? now) - now) / 3600));
 }

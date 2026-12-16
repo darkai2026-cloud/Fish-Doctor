@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Minus, RefreshCw, Search, TrendingDown, TrendingUp } from "lucide-react";
 import { loadAuthUser, loadFarmProfile } from "@/lib/farm-profile";
 import type { LivePriceItem } from "@/routes/api.market";
+import { getMarketCache, fetchMarketPrices, isCacheStale } from "@/lib/market-cache";
 
 export const Route = createFileRoute("/market")({
   head: () => ({
@@ -23,36 +24,47 @@ function MarketPage() {
   const [tab, setTab] = useState<"all" | "fish" | "feed" | "equipment">("all");
   const [query, setQuery] = useState("");
 
-  const fetchPrices = useCallback(async () => {
-    setLoading(true);
-    const prof = loadFarmProfile();
-    const loc = prof?.locationLabel || "Ghana";
+  const loc = loadFarmProfile()?.locationLabel || "Ghana";
+
+  const applyCache = useCallback((cache: { items: LivePriceItem[]; updatedAt: string; usdToGhs: number | null }) => {
+    setItems(cache.items);
+    setUpdatedAt(cache.updatedAt);
+    setUsdToGhs(cache.usdToGhs);
+  }, []);
+
+  const fetchPrices = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const res = await fetch(`/api/market?location=${encodeURIComponent(loc)}`, {
-        cache: "no-store",
-      });
-      const data = (await res.json()) as {
-        updatedAt?: string;
-        usdToGhs?: number;
-        items?: LivePriceItem[];
-      };
-      setItems(data.items ?? []);
-      setUpdatedAt(data.updatedAt ?? new Date().toISOString());
-      setUsdToGhs(data.usdToGhs ?? null);
+      const cache = await fetchMarketPrices(loc);
+      applyCache(cache);
     } catch {
-      setItems([]);
+      // keep whatever we already have
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loc, applyCache]);
 
   useEffect(() => {
     if (!loadAuthUser()) {
       void navigate({ to: "/signup", replace: true });
       return;
     }
-    void fetchPrices();
-  }, [navigate, fetchPrices]);
+
+    // Show cached data instantly
+    const cached = getMarketCache();
+    if (cached && cached.items.length > 0) {
+      applyCache(cached);
+      setLoading(false);
+      // Refresh in background if stale
+      if (isCacheStale()) void fetchPrices(true);
+    } else {
+      void fetchPrices(false);
+    }
+
+    // Auto-refresh every 20 minutes while page is open
+    const interval = window.setInterval(() => void fetchPrices(true), 20 * 60 * 1000);
+    return () => window.clearInterval(interval);
+  }, [navigate, fetchPrices, applyCache]);
 
   const q = query.trim().toLowerCase();
   const filtered = items.filter(item => {
@@ -81,7 +93,7 @@ function MarketPage() {
           </div>
           <button
             type="button"
-            onClick={() => void fetchPrices()}
+            onClick={() => void fetchPrices(false)}
             disabled={loading}
             aria-label="Refresh live prices"
             className="grid size-9 place-items-center rounded-full bg-card text-primary shadow-soft disabled:opacity-50"
