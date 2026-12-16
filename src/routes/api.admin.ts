@@ -121,6 +121,7 @@ export const Route = createFileRoute("/api/admin")({
           await client.query("BEGIN");
           await client.query(`DELETE FROM products WHERE seller_id = $1`, [userId]);
           await client.query(`DELETE FROM conversations WHERE user_id = $1`, [userId]);
+          await client.query(`DELETE FROM diagnoses WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM farm_profiles WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM users WHERE id = $1`, [userId]);
           await client.query("COMMIT");

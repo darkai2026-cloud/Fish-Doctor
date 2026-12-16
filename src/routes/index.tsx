@@ -4,7 +4,7 @@ import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Fish,
 import { toast } from "sonner";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
-import { requestNotificationPermission, scheduleNotifications, loadInbox, markInboxRead, getUnreadCount, type InboxItem } from "@/hooks/use-notifications";
+import { requestNotificationPermission, scheduleNotifications, loadInbox, markInboxRead, getUnreadCount, fetchAndMergeBroadcasts, type InboxItem } from "@/hooks/use-notifications";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Fish Doctor" }, { name: "description", content: "Fish Doctor — AI fish care, local weather and feeding reminders." }, { property: "og:title", content: "Fish Doctor" }, { property: "og:description", content: "Fish Doctor — AI fish care and disease detection." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -89,6 +89,13 @@ function Index() {
     // Load inbox on mount
     setInbox(loadInbox());
     setUnread(getUnreadCount());
+    // Fetch any broadcast notifications sent while user was away
+    void fetchAndMergeBroadcasts().then(added => {
+      if (added > 0) {
+        setInbox(loadInbox());
+        setUnread(getUnreadCount());
+      }
+    });
   }, []);
   useEffect(() => {
     const stored = Number(window.localStorage.getItem(TRIAL_STORAGE_KEY));

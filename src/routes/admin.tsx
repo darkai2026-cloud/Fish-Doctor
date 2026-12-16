@@ -33,6 +33,11 @@ function AdminPage() {
   const [filter, setFilter] = useState<"all" | "pro" | "free">("all");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // Broadcast notification state
+  const [notifTitle, setNotifTitle] = useState("");
+  const [notifMsg, setNotifMsg] = useState("");
+  const [sending, setSending] = useState(false);
+
   async function loadUsers(pw: string) {
     setLoading(true);
     try {
@@ -219,6 +224,50 @@ function AdminPage() {
           <div className="rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
             <p className="text-xs font-medium text-muted-foreground">Free Plan</p>
             <p className="mt-1 font-display text-2xl font-bold text-primary">{freeCount}</p>
+          </div>
+        </div>
+
+        {/* Send Notification to All */}
+        <div className="mt-5 rounded-2xl border border-body/15 bg-card p-4 shadow-soft">
+          <h2 className="text-sm font-bold text-primary mb-3">📣 Send notification to all users</h2>
+          <div className="space-y-2.5">
+            <input
+              type="text"
+              value={notifTitle}
+              onChange={e => setNotifTitle(e.target.value)}
+              placeholder="Title (e.g. Important Update)"
+              className="w-full rounded-xl border border-body/15 bg-background px-3 py-2 text-sm text-primary outline-none focus:border-primary"
+            />
+            <textarea
+              rows={2}
+              value={notifMsg}
+              onChange={e => setNotifMsg(e.target.value)}
+              placeholder="Message (e.g. We've added new fish species to the guide!)"
+              className="w-full resize-none rounded-xl border border-body/15 bg-background px-3 py-2 text-sm text-primary outline-none focus:border-primary"
+            />
+            <button
+              type="button"
+              disabled={sending || !notifTitle.trim() || !notifMsg.trim()}
+              onClick={async () => {
+                if (!authedPassword) return;
+                setSending(true);
+                try {
+                  const res = await fetch("/api/broadcast", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "x-admin-password": authedPassword },
+                    body: JSON.stringify({ title: notifTitle.trim(), message: notifMsg.trim(), url: "/" }),
+                  });
+                  if (!res.ok) { toast.error("Could not send notification."); return; }
+                  toast.success(`Notification sent to all ${users.length} users!`);
+                  setNotifTitle("");
+                  setNotifMsg("");
+                } catch { toast.error("Failed to send."); }
+                finally { setSending(false); }
+              }}
+              className="w-full rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+            >
+              {sending ? "Sending…" : `Send to all ${users.length} user${users.length !== 1 ? "s" : ""}`}
+            </button>
           </div>
         </div>
 

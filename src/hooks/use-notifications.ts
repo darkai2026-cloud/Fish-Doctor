@@ -58,6 +58,36 @@ export function getUnreadCount(): number {
   } catch { return 0; }
 }
 
+const BROADCAST_SEEN_KEY = "fd-broadcast-seen";
+
+export async function fetchAndMergeBroadcasts(): Promise<number> {
+  try {
+    const lastSeen = Number(localStorage.getItem(BROADCAST_SEEN_KEY) ?? "0");
+    const res = await fetch(`/api/broadcast?since=${lastSeen}`);
+    if (!res.ok) return 0;
+    const data = (await res.json()) as { notifications?: Array<{ id: string; title: string; body: string; url: string; createdAt: string }> };
+    const incoming = data.notifications ?? [];
+    if (incoming.length === 0) return 0;
+
+    // Add to inbox (newest first, avoid duplicates)
+    const inbox = loadInbox();
+    const existingIds = new Set(inbox.map(i => i.id));
+    let added = 0;
+    for (const n of incoming) {
+      if (!existingIds.has(n.id)) {
+        inbox.unshift({ id: n.id, title: n.title, body: n.body, url: n.url, ts: new Date(n.createdAt).getTime() });
+        // Also fire OS notification
+        sendLocal(n.title, n.body, `broadcast-${n.id}`, n.url);
+        added++;
+      }
+    }
+    if (added > 0) saveInbox(inbox);
+    // Update seen timestamp to latest
+    localStorage.setItem(BROADCAST_SEEN_KEY, String(Date.now()));
+    return added;
+  } catch { return 0; }
+}
+
 function sendLocal(title: string, body: string, tag: string, url = "/") {
   // Add to in-app inbox
   pushInboxItem({ title, body, url });
