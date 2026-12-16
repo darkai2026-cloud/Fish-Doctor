@@ -73,8 +73,8 @@ function MarketPage() {
               <h1 className="font-display text-lg font-bold text-primary">Live Market Prices</h1>
               {updatedAt && (
                 <p className="text-[10px] text-muted-foreground">
-                  Updated {new Date(updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  {usdToGhs ? ` · $1 = GH₵${usdToGhs}` : ""}
+                  {usdToGhs ? `Live rate: 1 USD = GH₵${usdToGhs} · ` : ""}
+                  Prices are FX-adjusted estimates — verify with local suppliers
                 </p>
               )}
             </div>
