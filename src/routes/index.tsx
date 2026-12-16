@@ -19,10 +19,6 @@ const actions = [
 ];
 const periodTitles: Record<Period, string> = { morning: "Fresh Morning", afternoon: "Sunny Afternoon", sunset: "Golden Sunset", evening: "Peaceful Evening", night: "Quiet Night" };
 
-const TRIAL_HOURS = 24;
-const TRIAL_STORAGE_KEY = "limehealth-trial-start";
-const UPGRADE_PRICE = "GHu{20B5}100";
-
 const weatherScenes = {
   sunny: "/images/pond-sunny.jpg",
   rainy: "/images/pond-rainy.jpg",
@@ -40,8 +36,6 @@ function Index() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [auto, setAuto] = useState(false);
-  const [trialStart, setTrialStart] = useState<number | null>(null);
-  const [trialNow, setTrialNow] = useState(0);
   const [notifGranted, setNotifGranted] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inbox, setInbox] = useState<InboxItem[]>([]);
@@ -103,14 +97,7 @@ function Index() {
     if (isCacheStale()) void fetchMarketPrices(loc).catch(() => {});
   }, []);
   useEffect(() => {
-    const stored = Number(window.localStorage.getItem(TRIAL_STORAGE_KEY));
-    const start = Number.isFinite(stored) && stored > 0 ? stored : Date.now();
-    if (start !== stored) window.localStorage.setItem(TRIAL_STORAGE_KEY, String(start));
-    setTrialStart(start);
-    setTrialNow(Date.now());
-  }, []);
-  useEffect(() => {
-    const tick = window.setInterval(() => setTrialNow(Date.now()), 30000);
+    const tick = window.setInterval(() => setNow(new Date()), 60000);
     return () => window.clearInterval(tick);
   }, []);
 
@@ -123,7 +110,7 @@ function Index() {
       const weatherData = forecastSchema.parse(await response.json());
       setForecast(weatherData); setNow(new Date());
       scheduleNotifications({
-        rainHours: rainWithinThreeHours(weatherData, Date.now() / 1000) ?? (rainyCode(weatherData.current.weather_code) ? 0 : null),
+        rainHours: rainWithinThreeHours(weatherData, Date.now() / 1000),
         tempC: weatherData.current.temperature_2m,
       });
       // Refresh unread badge
@@ -148,13 +135,14 @@ function Index() {
   const hour = local ? (forecast ? local.getUTCHours() : local.getHours()) : 8;
   const period = periodAt(hour, seconds, forecast?.daily.sunset.find(time => Math.abs(time - seconds) < 43200));
   const rainy = forecast ? rainyCode(forecast.current.weather_code) : false;
-  const rainHours = forecast ? rainWithinThreeHours(forecast, seconds) ?? (rainy ? 0 : null) : null;
+  // Only alert for rain if precipitation data confirms it (≥70% prob AND ≥1mm) — not just weather code
+  const rainHours = forecast ? rainWithinThreeHours(forecast, seconds) : null;
   const rainAlert = rainHours !== null;
-  const WeatherIcon = rainy ? CloudRain : period === "night" ? Moon : period === "sunset" || period === "evening" ? Sunset : Sun;
-  const weatherTitle = rainy ? `Rainy ${period.charAt(0).toUpperCase() + period.slice(1)}` : forecast && forecast.current.weather_code > 1 ? `Cloudy ${period.charAt(0).toUpperCase() + period.slice(1)}` : periodTitles[period];
+  const WeatherIcon = (rainy && rainHours !== null) ? CloudRain : period === "night" ? Moon : period === "sunset" || period === "evening" ? Sunset : Sun;
+  const weatherTitle = (rainy && rainHours !== null) ? `Rainy ${period.charAt(0).toUpperCase() + period.slice(1)}` : forecast && forecast.current.weather_code > 1 ? `Cloudy ${period.charAt(0).toUpperCase() + period.slice(1)}` : periodTitles[period];
   const cardBgImage = farmProfile?.pondImage
     ? farmProfile.pondImage
-    : rainy
+    : rainy && rainHours !== null
       ? weatherScenes.rainy
       : period === "night"
         ? weatherScenes.night
@@ -203,10 +191,8 @@ function Index() {
             <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-medium">{weatherTitle}</h2></div>
             <p className="mt-1 font-display text-[46px] leading-tight tracking-tight">{forecast ? Math.round(forecast.current.temperature_2m) : "�"}<span className="text-[36px]">�C</span></p>
             <p className="mt-3 max-w-[260px] text-sm leading-relaxed">{
-              rainy
-                ? "It is raining now. Check pond drainage and watch water quality."
-                : rainHours !== null && rainHours <= 3
-                  ? `Rain expected in ${rainHours === 0 ? "less than an hour" : `${rainHours} ${rainHours === 1 ? "hour" : "hours"}`}. Prepare your pond drainage.`
+              rainy && rainHours !== null
+                ? rainHours === 0 ? "It is raining now. Check pond drainage and watch water quality." : `Rain expected in ${rainHours} ${rainHours === 1 ? "hour" : "hours"}. Prepare your pond drainage.`
                   : forecast && forecast.current.temperature_2m >= 32
                     ? `Temperature is ${Math.round(forecast.current.temperature_2m)}�C � high heat, check pond oxygen levels.`
                     : forecast && forecast.current.temperature_2m <= 18
@@ -229,7 +215,13 @@ function Index() {
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{rainAlert ? "Clear drainage and check water quality after rain." : "Check appetite and water quality before feeding."}</p>
           </section>
           <h2 className="mt-5 font-display text-base font-bold text-primary">Quick Actions</h2>
-          <div className="mt-2 grid grid-cols-3 gap-2.5">{actions.map(({ label, to }) => <Link key={label} to={to} className="rounded-2xl border border-warn/20 bg-warn/10 px-4 py-4 text-left shadow-soft transition-transform active:scale-[0.98]"><p className="text-[14px] font-semibold leading-snug text-warn">{label}</p></Link>)}</div>
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            {actions.map(({ label, to }) => (
+              <Link key={label} to={to} className="flex flex-col items-center justify-center rounded-2xl border border-body/15 bg-card py-5 text-center shadow-soft transition-transform active:scale-[0.97]">
+                <p className="text-[13px] font-semibold text-primary">{label}</p>
+              </Link>
+            ))}
+          </div>
 
         </main>
         <nav aria-label="Main navigation" className="fixed bottom-0 left-1/2 z-50 grid w-full max-w-[420px] -translate-x-1/2 grid-cols-5 rounded-t-3xl bg-primary px-2 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">{nav.map(({ label, Icon, to }) => { const active = label === "Summary"; return <Link key={label} to={to} aria-current={active ? "page" : undefined} className={`flex min-h-10 flex-col items-center justify-center gap-1 text-[10px] ${active ? "text-primary-foreground" : "text-primary-foreground/55"}`}><Icon className="size-5" />{label}</Link>; })}</nav>
