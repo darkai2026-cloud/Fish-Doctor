@@ -125,12 +125,6 @@ function Index() {
     return () => { window.clearInterval(clock); if (weather !== undefined) window.clearInterval(weather); };
   }, [auto, coordinates]);
   const seconds = (now?.getTime() ?? 0) / 1000;
-  const trialEndsAt = trialStart === null ? null : trialStart + TRIAL_HOURS * 3_600_000;
-  const trialRemaining = trialEndsAt === null ? null : Math.max(0, trialEndsAt - (trialNow || Date.now()));
-  const trialExpired = trialRemaining !== null && trialRemaining <= 0;
-  const trialTitle = trialExpired ? "Free access ended" : `${trialRemaining === null ? TRIAL_HOURS : Math.max(1, Math.ceil(trialRemaining / 3_600_000))}h free access`;
-  const trialBadge = trialRemaining === null ? "Starting�" : trialExpired ? "Expired" : trialRemaining >= 3_600_000 ? `${Math.floor(trialRemaining / 3_600_000)}h ${Math.floor((trialRemaining % 3_600_000) / 60_000)}m remaining` : `${Math.max(1, Math.ceil(trialRemaining / 60_000))}m remaining`;
-  const trialSubtext = trialExpired ? "Upgrade to keep your feeding plans and pond tools." : "Trial active � Unlock full features";
   const local = now ? (forecast ? new Date(now.getTime() + forecast.utc_offset_seconds * 1000) : now) : null;
   const hour = local ? (forecast ? local.getUTCHours() : local.getHours()) : 8;
   const period = periodAt(hour, seconds, forecast?.daily.sunset.find(time => Math.abs(time - seconds) < 43200));
