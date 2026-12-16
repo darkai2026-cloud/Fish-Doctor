@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Fish, TrendingUp, BookOpen, Sun, Moon, CloudRain, Sunset, X } from "lucide-react";
+import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Stethoscope, TrendingUp, BookOpen, Sun, Moon, CloudRain, Sunset, X, Calculator, Droplets } from "lucide-react";
 import { toast } from "sonner";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
@@ -13,9 +13,10 @@ export const Route = createFileRoute("/")({
 });
 const nav = [{ label: "Summary", Icon: Home, to: "/" }, { label: "AI Chat", Icon: MessageCircle, to: "/chat" }, { label: "Shop", Icon: ShoppingBag, to: "/shop" }, { label: "Sell", Icon: Store, to: "/sell" }, { label: "Settings", Icon: Settings, to: "/settings" }];
 const actions = [
-  { label: "Fish Doctor", Icon: Fish, to: "/doctor" },
-  { label: "Market Price", Icon: TrendingUp, to: "/market" },
-  { label: "Fish Guide", Icon: BookOpen, to: "/guide" },
+  { label: "Fish Health Check", desc: "Diagnose fish problems", Icon: Stethoscope, to: "/doctor" },
+  { label: "Market Price",      desc: "Live feed & fish prices", Icon: TrendingUp,  to: "/market" },
+  { label: "Feeding Calculator",desc: "Calculate daily feed",    Icon: Calculator,  to: "/feeding-calculator" },
+  { label: "Fish Guide",        desc: "Species & care guide",    Icon: BookOpen,    to: "/guide" },
 ];
 const periodTitles: Record<Period, string> = { morning: "Fresh Morning", afternoon: "Sunny Afternoon", sunset: "Golden Sunset", evening: "Peaceful Evening", night: "Quiet Night" };
 
@@ -208,10 +209,14 @@ function Index() {
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{rainAlert ? "Clear drainage and check water quality after rain." : "Check appetite and water quality before feeding."}</p>
           </section>
           <h2 className="mt-5 font-display text-base font-bold text-primary">Quick Actions</h2>
-          <div className="mt-3 grid grid-cols-3 gap-3">
-            {actions.map(({ label, to }) => (
-              <Link key={label} to={to} className="flex flex-col items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 py-5 text-center shadow-soft transition-transform active:scale-[0.97]">
-                <p className="text-[13px] font-semibold text-primary">{label}</p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {actions.map(({ label, desc, Icon, to }) => (
+              <Link key={label} to={to} className="flex flex-col gap-2 rounded-2xl border border-body/15 bg-card p-4 shadow-soft transition-transform active:scale-[0.97]">
+                <Icon className="size-5 text-mind" />
+                <div>
+                  <p className="text-sm font-semibold text-primary leading-tight">{label}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>
+                </div>
               </Link>
             ))}
           </div>
