@@ -6,19 +6,72 @@ import { compressImage, extractVideoFrames } from "@/lib/media-utils";
 import { loadAuthUser, loadFarmProfile } from "@/lib/farm-profile";
 
 function renderMarkdownSimple(text: string) {
-  return text.split("\n").map((line, i) => {
+  const lines = text.split("\n");
+  const elements: React.ReactNode[] = [];
+  let i = 0;
+
+  function inline(str: string): React.ReactNode {
+    const parts = str.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+    return parts.map((p, j) => {
+      if (p.startsWith("**") && p.endsWith("**")) return <strong key={j} className="font-semibold">{p.slice(2,-2)}</strong>;
+      if (p.startsWith("*") && p.endsWith("*") && p.length > 2) return <em key={j}>{p.slice(1,-1)}</em>;
+      if (p.startsWith("`") && p.endsWith("`")) return <code key={j} className="rounded bg-muted/50 px-1 font-mono text-[13px]">{p.slice(1,-1)}</code>;
+      return p;
+    });
+  }
+
+  while (i < lines.length) {
+    const line = lines[i]!;
     const t = line.trim();
-    if (t === "") return <div key={i} className="h-2" />;
-    if (t.startsWith("### ")) return <h3 key={i} className="mt-3 mb-0.5 text-sm font-bold text-primary">{t.slice(4)}</h3>;
-    if (t.startsWith("## ")) return <h2 key={i} className="mt-3 mb-0.5 text-base font-bold text-primary">{t.slice(3)}</h2>;
-    if (t.startsWith("# ")) return <h1 key={i} className="mt-3 mb-0.5 text-lg font-bold text-primary">{t.slice(2)}</h1>;
-    if (/^[-*+] /.test(t)) return <li key={i} className="ml-4 list-disc text-sm leading-relaxed text-primary">{t.slice(2)}</li>;
-    if (/^\d+\. /.test(t)) return <li key={i} className="ml-4 list-decimal text-sm leading-relaxed text-primary">{t.replace(/^\d+\. /, "")}</li>;
-    if (/^[-*_]{3,}$/.test(t)) return <hr key={i} className="my-2 border-body/15" />;
-    if (t.startsWith("⚠️")) return <div key={i} className="my-2 rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-sm font-semibold text-warn">{t}</div>;
-    const parts = t.split(/(\*\*[^*]+\*\*)/g);
-    return <p key={i} className="text-sm leading-relaxed text-primary">{parts.map((p, j) => p.startsWith("**") && p.endsWith("**") ? <strong key={j}>{p.slice(2,-2)}</strong> : p)}</p>;
-  });
+
+    if (t === "") { elements.push(<div key={i} className="h-2" />); i++; continue; }
+
+    if (t.startsWith("### ")) { elements.push(<h3 key={i} className="mt-3 mb-0.5 text-sm font-bold text-primary">{inline(t.slice(4))}</h3>); i++; continue; }
+    if (t.startsWith("## ")) { elements.push(<h2 key={i} className="mt-4 mb-1 text-base font-bold text-primary">{inline(t.slice(3))}</h2>); i++; continue; }
+    if (t.startsWith("# ")) { elements.push(<h1 key={i} className="mt-4 mb-1 text-lg font-bold text-primary">{inline(t.slice(2))}</h1>); i++; continue; }
+
+    if (/^[-*_]{3,}$/.test(t)) { elements.push(<hr key={i} className="my-3 border-body/15" />); i++; continue; }
+
+    if (t.startsWith("⚠️") || t.toUpperCase().startsWith("WARNING") || t.startsWith("🚨")) {
+      elements.push(<div key={i} className="my-2 rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-sm font-semibold text-warn">{inline(t)}</div>);
+      i++; continue;
+    }
+
+    if (t.startsWith("|")) {
+      const rows: string[] = [];
+      while (i < lines.length && lines[i]!.trim().startsWith("|")) { rows.push(lines[i]!.trim()); i++; }
+      const data = rows.filter(r => !/^\|[-| :]+\|$/.test(r));
+      const parse = (r: string) => r.split("|").slice(1,-1).map(c => c.trim());
+      const [hdr, ...body] = data;
+      elements.push(
+        <div key={`t${i}`} className="my-2 overflow-x-auto rounded-xl border border-body/15">
+          <table className="w-full text-[13px]">
+            {hdr && <thead className="bg-muted/40"><tr>{parse(hdr).map((c,ci) => <th key={ci} className="px-3 py-1.5 text-left font-semibold text-primary">{inline(c)}</th>)}</tr></thead>}
+            <tbody>{body.map((r,ri) => <tr key={ri} className="border-t border-body/10">{parse(r).map((c,ci) => <td key={ci} className="px-3 py-1.5 text-muted-foreground">{inline(c)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
+    if (/^[-*+] /.test(t)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-*+] /.test(lines[i]!.trim())) { items.push(lines[i]!.trim().slice(2)); i++; }
+      elements.push(<ul key={`ul${i}`} className="my-1.5 space-y-1 pl-4">{items.map((it,ii) => <li key={ii} className="flex gap-2 text-sm leading-relaxed text-primary"><span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary/60" /><span>{inline(it)}</span></li>)}</ul>);
+      continue;
+    }
+
+    if (/^\d+\. /.test(t)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+\. /.test(lines[i]!.trim())) { items.push(lines[i]!.trim().replace(/^\d+\. /,"")); i++; }
+      elements.push(<ol key={`ol${i}`} className="my-1.5 space-y-1 pl-4">{items.map((it,ii) => <li key={ii} className="flex gap-2 text-sm leading-relaxed text-primary"><span className="shrink-0 font-semibold text-primary/60">{ii+1}.</span><span>{inline(it)}</span></li>)}</ol>);
+      continue;
+    }
+
+    elements.push(<p key={i} className="text-sm leading-relaxed text-primary">{inline(t)}</p>);
+    i++;
+  }
+  return elements;
 }
 
 export const Route = createFileRoute("/doctor")({

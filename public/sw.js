@@ -1,4 +1,4 @@
-const CACHE = "fish-doctor-v1";
+const CACHE = "fish-doctor-v2";
 const PRECACHE = ["/", "/manifest.json", "/logo.png", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -18,9 +18,7 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
-  // Don't cache API calls or auth routes
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) return;
-
   e.respondWith(
     caches.match(e.request).then(cached => {
       const network = fetch(e.request).then(res => {
@@ -33,4 +31,51 @@ self.addEventListener("fetch", e => {
       return cached || network;
     })
   );
+});
+
+// Push notifications
+self.addEventListener("push", e => {
+  const data = e.data?.json() ?? {};
+  const title = data.title || "Fish Doctor";
+  const body  = data.body  || "Check on your fish today!";
+  const icon  = data.icon  || "/icon-192.png";
+  const badge = data.badge || "/icon-72.png";
+  const tag   = data.tag   || "fish-doctor-push";
+  e.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon,
+      badge,
+      tag,
+      renotify: true,
+      data: { url: data.url || "/" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const target = e.notification.data?.url || "/";
+  e.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+      const existing = list.find(c => c.url.includes(self.location.origin));
+      if (existing) return existing.focus().then(c => c.navigate(target));
+      return clients.openWindow(target);
+    })
+  );
+});
+
+// Allow main thread to trigger a local notification via postMessage
+self.addEventListener("message", e => {
+  if (e.data?.type === "SHOW_NOTIFICATION") {
+    const { title, body, tag, url } = e.data;
+    self.registration.showNotification(title || "Fish Doctor", {
+      body: body || "",
+      icon: "/icon-192.png",
+      badge: "/icon-72.png",
+      tag: tag || "fish-doctor-local",
+      renotify: true,
+      data: { url: url || "/" },
+    });
+  }
 });

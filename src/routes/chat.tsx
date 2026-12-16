@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { compressImage, extractVideoFrames } from "@/lib/media-utils";
 import { loadFarmProfile } from "@/lib/farm-profile";
+import { markChatActive } from "@/hooks/use-notifications";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -265,7 +266,7 @@ function ChatPage() {
     if ((!trimmed && !pendingMedia) || streaming || extractingMedia) return;
 
     setApiError(null);
-
+    markChatActive();
     const media = pendingMedia;
     const userMsg: ChatMessage = {
       id: nextId.current++,

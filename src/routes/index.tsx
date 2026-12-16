@@ -1,9 +1,10 @@
 ﻿import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Headset, MessageCircle, ShoppingBag, Store, Bell, Clock, Home, Settings, Fish, TrendingUp, Utensils, BookOpen, Sun, Moon, CloudRain, Sunset, Check, TriangleAlert } from "lucide-react";
+import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Fish, TrendingUp, Utensils, BookOpen, Sun, Moon, CloudRain, Sunset } from "lucide-react";
 import { toast } from "sonner";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
+import { requestNotificationPermission, scheduleNotifications } from "@/hooks/use-notifications";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Fish Doctor" }, { name: "description", content: "Fish Doctor — AI fish care, local weather and feeding reminders." }, { property: "og:title", content: "Fish Doctor" }, { property: "og:description", content: "Fish Doctor — AI fish care and disease detection." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -41,6 +42,7 @@ function Index() {
   const [auto, setAuto] = useState(false);
   const [trialStart, setTrialStart] = useState<number | null>(null);
   const [trialNow, setTrialNow] = useState(0);
+  const [notifGranted, setNotifGranted] = useState(false);
   useEffect(() => {
     const user = loadAuthUser();
     if (!user) {
@@ -81,6 +83,9 @@ function Index() {
   }, [navigate]);
   useEffect(() => { setNow(new Date()); setAuto(!window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
   useEffect(() => {
+    if ("Notification" in window) setNotifGranted(Notification.permission === "granted");
+  }, []);
+  useEffect(() => {
     const stored = Number(window.localStorage.getItem(TRIAL_STORAGE_KEY));
     const start = Number.isFinite(stored) && stored > 0 ? stored : Date.now();
     if (start !== stored) window.localStorage.setItem(TRIAL_STORAGE_KEY, String(start));
@@ -98,7 +103,12 @@ function Index() {
       const params = new URLSearchParams({ latitude: String(position.latitude), longitude: String(position.longitude), current: "temperature_2m,weather_code", hourly: "precipitation_probability,precipitation", daily: "sunrise,sunset", timezone: "auto", timeformat: "unixtime", forecast_days: "2" });
       const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw new Error("Weather unavailable");
-      setForecast(forecastSchema.parse(await response.json())); setNow(new Date());
+      const weatherData = forecastSchema.parse(await response.json());
+      setForecast(weatherData); setNow(new Date());
+      scheduleNotifications({
+        rainHours: rainWithinThreeHours(weatherData, Date.now() / 1000) ?? (rainyCode(weatherData.current.weather_code) ? 0 : null),
+        tempC: weatherData.current.temperature_2m,
+      });
     } catch { setForecast(null); setError("Weather couldn’t be updated. Please try again. Rain forecasts are unavailable."); }
     finally { setBusy(false); }
   }
@@ -142,7 +152,7 @@ function Index() {
         <main className="px-4 pt-5 pb-[calc(90px+env(safe-area-inset-bottom))]">
           <header className="flex items-center justify-between">
             <div className="flex items-center gap-3"><img src={farmProfile?.profileImage || "/logo.png"} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="truncate font-display text-[20px] font-bold tracking-tight text-primary">{brandTitle}</span></div>
-            <div className="flex gap-2"><button aria-label="Customer service" className="grid size-9 place-items-center rounded-full bg-card/70"><Headset className="size-5" /></button><button aria-label="Notifications" className="grid size-9 place-items-center rounded-full bg-card/70"><Bell className="size-5" /></button></div>
+            <div className="flex gap-2"><button aria-label="Customer service" className="grid size-9 place-items-center rounded-full bg-card/70"><Headset className="size-5" /></button><button aria-label="Notifications" onClick={() => { void requestNotificationPermission().then(granted => { setNotifGranted(granted); if (granted) toast.success("Notifications on! We'll alert you about rain and your fish."); else toast("Allow notifications in your browser settings."); }); }} className={`grid size-9 place-items-center rounded-full bg-card/70 ${notifGranted ? "text-mind" : ""}`}><Bell className="size-5" /></button></div>
           </header>
           <p className="mt-6 text-center text-sm font-medium">Good {period === "sunset" ? "evening" : period} {period === "night" ? "🌙" : "☀️"}</p>
           <h1 className="mt-2 whitespace-nowrap text-center font-display text-[clamp(14px,4.6vw,19px)] font-bold leading-tight text-primary">Healthy fish, a thriving pond.</h1>
