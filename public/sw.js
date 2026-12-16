@@ -1,4 +1,4 @@
-const CACHE = "fish-doctor-v2";
+const CACHE = "fish-doctor-v3";
 const PRECACHE = ["/", "/manifest.json", "/logo.png", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", e => {
