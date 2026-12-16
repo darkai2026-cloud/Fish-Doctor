@@ -76,6 +76,18 @@ export async function ensureDb(): Promise<Pool | null> {
         ALTER TABLE farm_profiles ADD COLUMN IF NOT EXISTS location_label TEXT;
         ALTER TABLE farm_profiles ADD COLUMN IF NOT EXISTS profile_image TEXT;
 
+        CREATE TABLE IF NOT EXISTS diagnoses (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          notes TEXT NOT NULL DEFAULT '',
+          has_image BOOLEAN NOT NULL DEFAULT FALSE,
+          result TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_diagnoses_user
+          ON diagnoses (user_id, created_at DESC);
+
         CREATE TABLE IF NOT EXISTS products (
           id TEXT PRIMARY KEY,
           seller_id TEXT NOT NULL,
