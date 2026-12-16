@@ -8,7 +8,7 @@ import { requestNotificationPermission, scheduleNotifications, loadInbox, markIn
 import { getMarketCache, fetchMarketPrices, isCacheStale } from "@/lib/market-cache";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Fish Doctor" }, { name: "description", content: "Fish Doctor � AI fish care, local weather and feeding reminders." }, { property: "og:title", content: "Fish Doctor" }, { property: "og:description", content: "Fish Doctor � AI fish care and disease detection." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "Fish Doctor" }, { name: "description", content: "Fish Doctor — AI fish care, local weather and feeding reminders." }, { property: "og:title", content: "Fish Doctor" }, { property: "og:description", content: "Fish Doctor — AI fish care and disease detection." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Index,
 });
 const nav = [{ label: "Summary", Icon: Home, to: "/" }, { label: "AI Chat", Icon: MessageCircle, to: "/chat" }, { label: "Shop", Icon: ShoppingBag, to: "/shop" }, { label: "Sell", Icon: Store, to: "/sell" }, { label: "Settings", Icon: Settings, to: "/settings" }];
@@ -115,7 +115,7 @@ function Index() {
       });
       // Refresh unread badge
       setUnread(getUnreadCount());
-    } catch { setForecast(null); setError("Weather couldn�t be updated. Please try again. Rain forecasts are unavailable."); }
+    } catch { setForecast(null); setError("Weather couldn—t be updated. Please try again. Rain forecasts are unavailable."); }
     finally { setBusy(false); }
   }
   useEffect(() => {
@@ -133,17 +133,16 @@ function Index() {
   const rainHours = forecast ? rainWithinThreeHours(forecast, seconds) : null;
   const rainAlert = rainHours !== null;
   const WeatherIcon = (rainy && rainHours !== null) ? CloudRain : period === "night" ? Moon : period === "sunset" || period === "evening" ? Sunset : Sun;
-  const weatherTitle = (rainy && rainHours !== null) ? `Rainy ${period.charAt(0).toUpperCase() + period.slice(1)}` : forecast && forecast.current.weather_code > 1 ? `Cloudy ${period.charAt(0).toUpperCase() + period.slice(1)}` : periodTitles[period];
+  const weatherTitle = (rainy && rainHours !== null) ? `Rainy ${period.charAt(0).toUpperCase() + period.slice(1)}` : forecast && forecast.current.weather_code >= 3 ? `Cloudy ${period.charAt(0).toUpperCase() + period.slice(1)}` : periodTitles[period];
   const cardBgImage = farmProfile?.pondImage
     ? farmProfile.pondImage
     : rainy && rainHours !== null
       ? weatherScenes.rainy
       : period === "night"
         ? weatherScenes.night
-        : forecast && forecast.current.weather_code > 1
+        : forecast && forecast.current.weather_code >= 3
           ? weatherScenes.cloudy
           : weatherScenes.sunny;
-  const brandTitle = farmProfile?.farmName?.trim() || "Fish Doctor";
 
   if (!authChecked) return null;
 
@@ -183,16 +182,16 @@ function Index() {
             <img src={cardBgImage} alt={`${rainy ? "Rainy " : ""}${period} pond scenery`} width={1200} height={675} fetchPriority="high" className="absolute inset-0 -z-20 size-full object-cover" />
             <div className="weather-shade absolute inset-0 -z-10" />
             <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-medium">{weatherTitle}</h2></div>
-            <p className="mt-1 font-display text-[46px] leading-tight tracking-tight">{forecast ? Math.round(forecast.current.temperature_2m) : "�"}<span className="text-[36px]">�C</span></p>
+            <p className="mt-1 font-display text-[46px] leading-tight tracking-tight">{forecast ? Math.round(forecast.current.temperature_2m) : "—"}<span className="text-[36px]">°C</span></p>
             <p className="mt-3 max-w-[260px] text-sm leading-relaxed">{
               rainy && rainHours !== null
                 ? rainHours === 0 ? "It is raining now. Check pond drainage and watch water quality." : `Rain expected in ${rainHours} ${rainHours === 1 ? "hour" : "hours"}. Prepare your pond drainage.`
                   : forecast && forecast.current.temperature_2m >= 32
-                    ? `Temperature is ${Math.round(forecast.current.temperature_2m)}�C � high heat, check pond oxygen levels.`
+                    ? `Temperature is ${Math.round(forecast.current.temperature_2m)}°C — high heat, check pond oxygen levels.`
                     : forecast && forecast.current.temperature_2m <= 18
-                      ? `Temperature is ${Math.round(forecast.current.temperature_2m)}�C � reduce feeding in cool water.`
+                      ? `Temperature is ${Math.round(forecast.current.temperature_2m)}°C — reduce feeding in cool water.`
                       : forecast
-                        ? `Weather looks good at ${Math.round(forecast.current.temperature_2m)}�C. Good time to check your fish.`
+                        ? `Weather looks good at ${Math.round(forecast.current.temperature_2m)}°C. Good time to check your fish.`
                         : period === "night"
                           ? "A calm night. Keep an eye on pond aeration."
                           : "Weather data unavailable. Check your location settings."
@@ -211,14 +210,14 @@ function Index() {
           <h2 className="mt-5 font-display text-base font-bold text-primary">Quick Actions</h2>
           <div className="mt-3 grid grid-cols-3 gap-3">
             {actions.map(({ label, to }) => (
-              <Link key={label} to={to} className="flex flex-col items-center justify-center rounded-2xl border border-body/15 bg-card py-5 text-center shadow-soft transition-transform active:scale-[0.97]">
+              <Link key={label} to={to} className="flex flex-col items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 py-5 text-center shadow-soft transition-transform active:scale-[0.97]">
                 <p className="text-[13px] font-semibold text-primary">{label}</p>
               </Link>
             ))}
           </div>
 
         </main>
-        <nav aria-label="Main navigation" className="fixed bottom-0 left-1/2 z-50 grid w-full max-w-[420px] -translate-x-1/2 grid-cols-5 rounded-t-3xl bg-primary px-2 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">{nav.map(({ label, Icon, to }) => { const active = label === "Summary"; return <Link key={label} to={to} aria-current={active ? "page" : undefined} className={`flex min-h-10 flex-col items-center justify-center gap-1 text-[10px] ${active ? "text-primary-foreground" : "text-primary-foreground/55"}`}><Icon className="size-5" />{label}</Link>; })}</nav>
+        <nav aria-label="Main navigation" className="fixed bottom-0 left-1/2 z-50 grid w-full max-w-[420px] -translate-x-1/2 grid-cols-5 rounded-t-3xl bg-primary px-2 pt-2.5 pb-[calc(14px+env(safe-area-inset-bottom))]">{nav.map(({ label, Icon, to }) => { const active = label === "Summary"; return <Link key={label} to={to} aria-current={active ? "page" : undefined} className={`flex min-h-10 flex-col items-center justify-center gap-1 text-[10px] ${active ? "text-primary-foreground" : "text-primary-foreground/55"}`}><Icon className="size-5" />{label}</Link>; })}</nav>
 
         {/* Notification inbox panel */}
         {inboxOpen && (
@@ -247,7 +246,7 @@ function Index() {
                         <p className="text-xs text-muted-foreground mt-0.5">{item.body}</p>
                         <p className="text-[10px] text-muted-foreground/60 mt-1">
                           {new Date(item.ts).toLocaleDateString([], { month: "short", day: "numeric" })}
-                          {" � "}
+                          {" — "}
                           {new Date(item.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                         </p>
                       </li>
