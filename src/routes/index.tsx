@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Stethoscope, TrendingUp, BookOpen, Sun, Moon, CloudRain, Sunset, X, Calculator, Waves, Play, Pause } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
 import { requestNotificationPermission, scheduleNotifications, loadInbox, markInboxRead, getUnreadCount, fetchAndMergeBroadcasts, type InboxItem } from "@/hooks/use-notifications";
+import { useKokoroTts } from "@/hooks/use-kokoro-tts";
 import { getMarketCache, fetchMarketPrices, isCacheStale } from "@/lib/market-cache";
 
 export const Route = createFileRoute("/")({
@@ -42,26 +43,7 @@ function Index() {
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inbox, setInbox] = useState<InboxItem[]>([]);
   const [unread, setUnread] = useState(0);
-  // TTS play state using browser Web Speech API — no API key needed
-  const [ttsId, setTtsId] = useState<string | null>(null);
-
-  const stopTts = useCallback(() => {
-    window.speechSynthesis.cancel();
-    setTtsId(null);
-  }, []);
-
-  const playTts = useCallback((item: InboxItem) => {
-    if (ttsId === item.id) { stopTts(); return; }
-    stopTts();
-    setTtsId(item.id);
-    const utt = new SpeechSynthesisUtterance(`${item.title}. ${item.body}`);
-    utt.rate = 0.95;
-    utt.pitch = 1;
-    utt.lang = "en-US";
-    utt.onend = () => setTtsId(null);
-    utt.onerror = () => setTtsId(null);
-    window.speechSynthesis.speak(utt);
-  }, [ttsId, stopTts]);
+  const { speak, stop: stopTts, state: ttsState, activeId: ttsId } = useKokoroTts();
   useEffect(() => {
     const user = loadAuthUser();
     if (!user) {
@@ -295,12 +277,14 @@ function Index() {
                             </p>
                           </div>
                           <button
-                            onClick={() => playTts(item)}
-                            aria-label={ttsId === item.id ? "Stop" : "Read aloud"}
+                            onClick={() => speak(item.id, `${item.title}. ${item.body}`)}
+                            aria-label={ttsId === item.id ? (ttsState === "loading" ? "Loading voice…" : "Stop") : "Read aloud"}
                             className="mt-0.5 shrink-0 grid size-8 place-items-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20 active:scale-95"
                           >
                             {ttsId === item.id
-                              ? <Pause className="size-3.5" />
+                              ? ttsState === "loading"
+                                ? <span className="size-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                                : <Pause className="size-3.5" />
                               : <Play className="size-3.5" />
                             }
                           </button>
