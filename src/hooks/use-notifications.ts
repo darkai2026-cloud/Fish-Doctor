@@ -121,31 +121,53 @@ export function markChatActive() {
 
 export async function requestNotificationPermission(): Promise<boolean> {
   if (!("Notification" in window)) return false;
-  if (Notification.permission === "granted") return true;
+  if (Notification.permission === "granted") {
+    // Re-subscribe in case subscription was lost (e.g. browser update)
+    await subscribePush();
+    return true;
+  }
   if (Notification.permission === "denied") return false;
   const result = await Notification.requestPermission();
   const granted = result === "granted";
-  if (granted) {
-    // Subscribe to push after permission is granted
-    // TODO: Replace the placeholder VAPID public key below with a real VAPID key pair.
-    // Generate one with: npx web-push generate-vapid-keys
-    // Then set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in your server environment.
-    const VAPID_PUBLIC_KEY = "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSLerQN7i3Yz5t6z2BHfgPL5oPSBHfhOGh7Q";
-    try {
-      if ("serviceWorker" in navigator) {
-        const registration = await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: VAPID_PUBLIC_KEY,
-        });
-        const endpoint = subscription.endpoint;
-        try { localStorage.setItem("push-subscription", endpoint); } catch {}
-      }
-    } catch {
-      // Push subscription failed (e.g. invalid VAPID key) — notifications still work via postMessage
-    }
-  }
+  if (granted) await subscribePush();
   return granted;
+}
+
+async function subscribePush() {
+  // Real VAPID public key — matches VAPID_PUBLIC_KEY on the server
+  const VAPID_PUBLIC_KEY = "BEfo9Lcy6JN_q71g7QNTXJDbwJa4_3K031hrNYPdPXwy7KRoK9IhZvrd_-w_7zkuNtvivTr0SCApebuKdSrhc38";
+  try {
+    if (!("serviceWorker" in navigator)) return;
+    const registration = await navigator.serviceWorker.ready;
+    const existing = await registration.pushManager.getSubscription();
+    const sub = existing ?? await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+    });
+    // Persist endpoint locally
+    try { localStorage.setItem("push-subscription", sub.endpoint); } catch {}
+    // Send full subscription to server so it can push to us when app is closed
+    const userId = getUserId();
+    const key = sub.getKey("p256dh");
+    const auth = sub.getKey("auth");
+    if (!key || !auth) return;
+    const p256dh = btoa(String.fromCharCode(...new Uint8Array(key)));
+    const authStr = btoa(String.fromCharCode(...new Uint8Array(auth)));
+    await fetch("/api/push-subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, endpoint: sub.endpoint, p256dh, auth: authStr }),
+    });
+  } catch (err) {
+    console.warn("Push subscription failed:", err);
+  }
+}
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = atob(base64);
+  return Uint8Array.from([...rawData].map(c => c.charCodeAt(0)));
 }
 
 export interface WeatherInfo {

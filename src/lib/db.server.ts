@@ -121,6 +121,16 @@ export async function ensureDb(): Promise<Pool | null> {
           ON conversations (user_id, updated_at DESC);
         CREATE INDEX IF NOT EXISTS idx_messages_conversation
           ON messages (conversation_id, id ASC);
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          endpoint TEXT NOT NULL UNIQUE,
+          p256dh TEXT NOT NULL,
+          auth TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user
+          ON push_subscriptions (user_id);
       `);
     })().catch(err => {
       schemaReady = null;

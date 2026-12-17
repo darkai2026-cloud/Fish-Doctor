@@ -1,8 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { randomUUID } from "node:crypto";
+import * as webpush from "web-push";
 import { ensureDb } from "@/lib/db.server";
 
 const ADMIN_PASSWORD = process.env["ADMIN_PASSWORD"] ?? "fishdoctor";
+const VAPID_PUBLIC_KEY  = process.env["VAPID_PUBLIC_KEY"]  ?? "BEfo9Lcy6JN_q71g7QNTXJDbwJa4_3K031hrNYPdPXwy7KRoK9IhZvrd_-w_7zkuNtvivTr0SCApebuKdSrhc38";
+const VAPID_PRIVATE_KEY = process.env["VAPID_PRIVATE_KEY"] ?? "QdnuSnZzLbwHMsS9Aqb8xUrjzZ63iOPTfjKjabjpz-g";
+
+webpush.setVapidDetails(
+  "mailto:support@fishdoctor.app",
+  VAPID_PUBLIC_KEY,
+  VAPID_PRIVATE_KEY
+);
 
 export interface BroadcastNotification {
   id: string;
@@ -81,6 +90,40 @@ export const Route = createFileRoute("/api/broadcast")({
             `INSERT INTO broadcast_notifications (id, title, body, url) VALUES ($1, $2, $3, $4)`,
             [id, title, msg, body.url?.trim() || "/"]
           );
+
+          // Send real Web Push to all subscribers so they receive it even when app is closed
+          try {
+            const subs = await db.query<{
+              endpoint: string; p256dh: string; auth: string;
+            }>(`SELECT endpoint, p256dh, auth FROM push_subscriptions`);
+
+            const payload = JSON.stringify({
+              title,
+              body: msg,
+              icon: "/icon-192.png",
+              badge: "/icon-72.png",
+              tag: `broadcast-${id}`,
+              url: body.url?.trim() || "/",
+            });
+
+            await Promise.allSettled(
+              subs.rows.map(sub =>
+                webpush.sendNotification(
+                  { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+                  payload,
+                  { TTL: 86400 } // deliver within 24 hours
+                ).catch(err => {
+                  // 410 Gone = subscription expired, remove it
+                  if ((err as { statusCode?: number }).statusCode === 410) {
+                    db.query(`DELETE FROM push_subscriptions WHERE endpoint = $1`, [sub.endpoint]).catch(() => {});
+                  }
+                })
+              )
+            );
+          } catch (pushErr) {
+            console.error("Web Push send error:", pushErr);
+          }
+
           return Response.json({ ok: true, id });
         } catch (err) {
           console.error("Send broadcast error:", err);
