@@ -47,6 +47,9 @@ interface Conversation {
   createdAt: Date;
 }
 
+// ── TTS audio cache — keyed by message id, stores object URLs so replays are free ──
+const ttsCache = new Map<number, string>();
+
 // ── storage helpers ────────────────────────────────────────────────────────────
 function getStorageKey(): string {
   try {
@@ -801,6 +804,19 @@ function MessageBubble({ message }: { message: ChatMessage }) {
     }
     const text = message.text.slice(0, 500);
     setTtsPlaying(true);
+
+    const playUrl = (url: string) => {
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => { setTtsPlaying(false); audioRef.current = null; };
+      audio.onerror = () => { setTtsPlaying(false); audioRef.current = null; };
+      audio.play().catch(() => setTtsPlaying(false));
+    };
+
+    // Use cached audio if already fetched — no API call
+    const cached = ttsCache.get(message.id);
+    if (cached) { playUrl(cached); return; }
+
     fetch("/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -809,11 +825,8 @@ function MessageBubble({ message }: { message: ChatMessage }) {
       .then(res => res.ok ? res.blob() : Promise.reject())
       .then(blob => {
         const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audioRef.current = audio;
-        audio.onended = () => { URL.revokeObjectURL(url); setTtsPlaying(false); audioRef.current = null; };
-        audio.onerror = () => { URL.revokeObjectURL(url); setTtsPlaying(false); audioRef.current = null; };
-        return audio.play();
+        ttsCache.set(message.id, url); // cache for free replays
+        playUrl(url);
       })
       .catch(() => setTtsPlaying(false));
   }

@@ -18,7 +18,6 @@ const actions = [
   { label: "Market Price",       desc: "Live feed & fish prices",        Icon: TrendingUp,  to: "/market" },
   { label: "Feeding Calculator", desc: "Calculate daily feed",           Icon: Calculator,  to: "/feeding-calculator" },
   { label: "Fish Guide",         desc: "Species & care guide",           Icon: BookOpen,    to: "/guide" },
-  { label: "Pond Calculator",    desc: "Calculate pond size & capacity", Icon: Waves,       to: "/pond-calculator" },
 ];
 const periodTitles: Record<Period, string> = { morning: "Fresh Morning", afternoon: "Sunny Afternoon", sunset: "Golden Sunset", evening: "Peaceful Evening", night: "Quiet Night" };
 
@@ -230,7 +229,7 @@ function Index() {
           <h2 className="mt-5 font-display text-base font-bold text-primary">Quick Actions</h2>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {actions.map(({ label, desc, Icon, to }) => (
-              <Link key={label} to={to} className="flex flex-col gap-2 rounded-2xl border border-body/15 bg-card p-4 shadow-soft transition-transform active:scale-[0.97]">
+              <Link key={label} to={to} className="flex flex-col gap-2 rounded-2xl border border-body/15 bg-[#fdfdf5] p-4 shadow-soft transition-transform active:scale-[0.97]">
                 <Icon className="size-5 text-mind" />
                 <div>
                   <p className="text-sm font-semibold text-primary leading-tight">{label}</p>
