@@ -20,17 +20,17 @@ export const Route = createFileRoute("/api/tts")({
 
         // ── TWI: use Khaya TTS ────────────────────────────────────────────
         if (lang === "twi") {
-          const khaya = await fetch("https://api.khaya.ai/tts/v1/tts", {
+          const khaya = await fetch("https://api.khaya.ai/tts/v1/synthesize", {
             method: "POST",
             headers: {
               Authorization: `Bearer ${KHAYA_KEY}`,
               "Content-Type": "application/json",
             },
             signal: AbortSignal.timeout(30000),
-            body: JSON.stringify({ in: text.slice(0, 500), lang: "twi", speaker: "female" }),
+            body: JSON.stringify({ text: text.slice(0, 500), language: "twi", speaker: "female" }),
           });
           if (khaya.ok && khaya.body) {
-            const ct = khaya.headers.get("Content-Type") ?? "audio/mpeg";
+            const ct = khaya.headers.get("Content-Type") ?? "audio/wav";
             return new Response(khaya.body, {
               status: 200,
               headers: { "Content-Type": ct, "Cache-Control": "no-store" },
