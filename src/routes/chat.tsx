@@ -4,8 +4,8 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import {
   Send, Plus, Trash2,
   ChevronDown, X, AlertCircle, ArrowLeft,
-  Copy, Check, ThumbsUp, ThumbsDown, Share,
-  SquarePen, History, Play,
+  Copy, Check, ThumbsUp, ThumbsDown,
+  SquarePen, History, Play, Pause, Volume2,
 } from "lucide-react";
 import { compressImage, extractVideoFrames } from "@/lib/media-utils";
 import { loadFarmProfile } from "@/lib/farm-profile";
@@ -48,11 +48,20 @@ interface Conversation {
 }
 
 // ── storage helpers ────────────────────────────────────────────────────────────
-const STORAGE_KEY = "limehealth-chat-history";
+function getStorageKey(): string {
+  try {
+    const raw = localStorage.getItem("fish-doctor-user");
+    if (raw) {
+      const parsed = JSON.parse(raw) as { id?: string };
+      if (parsed.id) return `limehealth-chat-history:${parsed.id}`;
+    }
+  } catch {}
+  return "limehealth-chat-history:guest";
+}
 
 function loadConversations(): Conversation[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(getStorageKey());
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Array<{
       id: string; title: string; createdAt: string;
@@ -68,12 +77,11 @@ function loadConversations(): Conversation[] {
 
 function saveConversations(convos: Conversation[]) {
   try {
-    // Don't persist media data-URLs — they bloat storage. Strip before saving.
     const stripped = convos.map(c => ({
       ...c,
       messages: c.messages.map(({ image: _image, video: _video, frames: _frames, ...m }) => m),
     }));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stripped));
+    localStorage.setItem(getStorageKey(), JSON.stringify(stripped));
   } catch {}
 }
 
@@ -767,6 +775,8 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   const isEmpty = isAi && !message.text;
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
+  const [ttsPlaying, setTtsPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   function handleCopy() {
     void navigator.clipboard?.writeText(message.text);
@@ -780,6 +790,32 @@ function MessageBubble({ message }: { message: ChatMessage }) {
     } else {
       handleCopy();
     }
+  }
+
+  function handleTts() {
+    if (ttsPlaying) {
+      audioRef.current?.pause();
+      if (audioRef.current) { audioRef.current.src = ""; audioRef.current = null; }
+      setTtsPlaying(false);
+      return;
+    }
+    const text = message.text.slice(0, 500);
+    setTtsPlaying(true);
+    fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    })
+      .then(res => res.ok ? res.blob() : Promise.reject())
+      .then(blob => {
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onended = () => { URL.revokeObjectURL(url); setTtsPlaying(false); audioRef.current = null; };
+        audio.onerror = () => { URL.revokeObjectURL(url); setTtsPlaying(false); audioRef.current = null; };
+        return audio.play();
+      })
+      .catch(() => setTtsPlaying(false));
   }
 
   if (!isAi) {
@@ -831,7 +867,10 @@ function MessageBubble({ message }: { message: ChatMessage }) {
               <ThumbsDown className="size-4" />
             </button>
             <button onClick={handleShare} aria-label="Share response" className="transition-colors hover:text-primary">
-              <Share className="size-4" />
+              <Send className="size-4" />
+            </button>
+            <button onClick={handleTts} aria-label={ttsPlaying ? "Pause" : "Read aloud"} className={`transition-colors hover:text-primary ${ttsPlaying ? "text-primary" : ""}`}>
+              {ttsPlaying ? <Pause className="size-4" /> : <Volume2 className="size-4" />}
             </button>
           </div>
         </>
