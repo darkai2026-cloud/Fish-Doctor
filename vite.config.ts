@@ -20,9 +20,5 @@ export default defineConfig({
         target: "node20",
       },
     },
-    externals: {
-      // server-only packages — never bundle into client
-      external: ["web-push"],
-    },
   },
 });

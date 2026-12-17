@@ -1,17 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { randomUUID } from "node:crypto";
-import * as webpush from "web-push";
 import { ensureDb } from "@/lib/db.server";
 
 const ADMIN_PASSWORD = process.env["ADMIN_PASSWORD"] ?? "fishdoctor";
 const VAPID_PUBLIC_KEY  = process.env["VAPID_PUBLIC_KEY"]  ?? "BEfo9Lcy6JN_q71g7QNTXJDbwJa4_3K031hrNYPdPXwy7KRoK9IhZvrd_-w_7zkuNtvivTr0SCApebuKdSrhc38";
 const VAPID_PRIVATE_KEY = process.env["VAPID_PRIVATE_KEY"] ?? "QdnuSnZzLbwHMsS9Aqb8xUrjzZ63iOPTfjKjabjpz-g";
 
-webpush.setVapidDetails(
-  "mailto:support@fishdoctor.app",
-  VAPID_PUBLIC_KEY,
-  VAPID_PRIVATE_KEY
-);
+// Lazy-load web-push so the client bundle never touches it
+async function getWebPush() {
+  const wp = await import(/* @vite-ignore */ "web-push") as typeof import("web-push");
+  const lib = (wp as unknown as { default?: typeof import("web-push") }).default ?? wp;
+  lib.setVapidDetails(
+    "mailto:support@fishdoctor.app",
+    VAPID_PUBLIC_KEY,
+    VAPID_PRIVATE_KEY
+  );
+  return lib;
+}
 
 export interface BroadcastNotification {
   id: string;
@@ -106,14 +111,14 @@ export const Route = createFileRoute("/api/broadcast")({
               url: body.url?.trim() || "/",
             });
 
+            const wp = await getWebPush();
             await Promise.allSettled(
               subs.rows.map(sub =>
-                webpush.sendNotification(
+                wp.sendNotification(
                   { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
                   payload,
-                  { TTL: 86400 } // deliver within 24 hours
+                  { TTL: 86400 }
                 ).catch(err => {
-                  // 410 Gone = subscription expired, remove it
                   if ((err as { statusCode?: number }).statusCode === 410) {
                     db.query(`DELETE FROM push_subscriptions WHERE endpoint = $1`, [sub.endpoint]).catch(() => {});
                   }
