@@ -122,7 +122,6 @@ export function markChatActive() {
 export async function requestNotificationPermission(): Promise<boolean> {
   if (!("Notification" in window)) return false;
   if (Notification.permission === "granted") {
-    // Re-subscribe in case subscription was lost (e.g. browser update)
     await subscribePush();
     return true;
   }
@@ -131,6 +130,18 @@ export async function requestNotificationPermission(): Promise<boolean> {
   const granted = result === "granted";
   if (granted) await subscribePush();
   return granted;
+}
+
+/**
+ * Call this on every app load. If permission is already granted,
+ * it re-registers the push subscription so the DB always has a valid entry.
+ * This is the key fix for "must open app first" — the subscription reaches
+ * the server on every visit, not just when permission is first requested.
+ */
+export async function ensurePushSubscription(): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  await subscribePush();
 }
 
 async function subscribePush() {

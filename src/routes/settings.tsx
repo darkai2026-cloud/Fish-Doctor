@@ -96,9 +96,19 @@ function SettingsPage() {
   const [saving, setSaving] = useState(false);
 
   // Notification permission state
+  // Also track a user-side "opted out" preference (can't revoke OS permission via JS)
+  const NOTIF_OPT_OUT_KEY = "fd-notif-opted-out";
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">("unsupported");
+  const [notifOptedOut, setNotifOptedOut] = useState(false);
+  // iOS Safari without PWA install cannot use push
+  const [isIosBrowser, setIsIosBrowser] = useState(false);
   useEffect(() => {
     if ("Notification" in window) setNotifPerm(Notification.permission);
+    setNotifOptedOut(localStorage.getItem(NOTIF_OPT_OUT_KEY) === "1");
+    // Detect iOS Safari (not installed as PWA)
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const pwa = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as {standalone?: boolean}).standalone === true;
+    setIsIosBrowser(ios && !pwa);
   }, []);
 
   const applyProfile = useCallback((p: FarmProfile) => {
@@ -454,45 +464,64 @@ function SettingsPage() {
           {notifPerm !== "unsupported" && (
             <section className="mt-5 rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
               <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notifications</h2>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-mind/15 text-mind">
-                    <Bell className="size-4" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-primary">Push Notifications</p>
-                    <p className="text-[11px] text-muted-foreground">Weather alerts, feeding reminders, and updates</p>
-                  </div>
+              {isIosBrowser ? (
+                <div className="rounded-2xl bg-body/8 px-3 py-3 text-[12px] text-muted-foreground leading-relaxed">
+                  <p className="font-semibold text-primary mb-1">Enable Push on iPhone</p>
+                  <p>Safari requires the app to be installed first:</p>
+                  <ol className="mt-1.5 ml-4 list-decimal space-y-0.5">
+                    <li>Tap <strong>Share</strong> in Safari</li>
+                    <li>Tap <strong>"Add to Home Screen"</strong></li>
+                    <li>Open Fish Doctor from your Home Screen</li>
+                    <li>Return here and enable notifications</li>
+                  </ol>
                 </div>
-                {/* Toggle button */}
-                <button
-                  type="button"
-                  aria-label={notifPerm === "granted" ? "Notifications on" : "Notifications off"}
-                  onClick={async () => {
-                    if (notifPerm === "denied") return; // can't re-enable via JS
-                    if (notifPerm === "granted") {
-                      // We can't programmatically revoke — show info instead
-                      setNotifPerm("denied");
-                      return;
-                    }
-                    const granted = await requestNotificationPermission();
-                    setNotifPerm(granted ? "granted" : Notification.permission);
-                  }}
-                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-                    notifPerm === "granted" ? "bg-[#4ade80]" : "bg-body/20"
-                  }`}
-                >
-                  <span
-                    className={`absolute size-5 rounded-full bg-white shadow transition-transform ${
-                      notifPerm === "granted" ? "translate-x-6" : "translate-x-1"
-                    }`}
-                  />
-                </button>
-              </div>
-              {notifPerm === "denied" && (
-                <p className="mt-3 rounded-2xl bg-body/8 px-3 py-2.5 text-[11px] text-muted-foreground">
-                  To fully disable, turn off notifications for Fish Doctor in your device settings.
-                </p>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-mind/15 text-mind">
+                        <Bell className="size-4" />
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold text-primary">Push Notifications</p>
+                        <p className="text-[11px] text-muted-foreground">Weather alerts, feeding reminders, and updates</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={notifPerm === "granted" && !notifOptedOut ? "Notifications on" : "Notifications off"}
+                      onClick={async () => {
+                        if (notifPerm === "denied") return;
+                        if (notifPerm === "granted" && !notifOptedOut) {
+                          localStorage.setItem(NOTIF_OPT_OUT_KEY, "1");
+                          setNotifOptedOut(true);
+                          return;
+                        }
+                        localStorage.removeItem(NOTIF_OPT_OUT_KEY);
+                        setNotifOptedOut(false);
+                        const granted = await requestNotificationPermission();
+                        setNotifPerm(granted ? "granted" : Notification.permission as NotificationPermission);
+                      }}
+                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                        notifPerm === "granted" && !notifOptedOut ? "bg-[#4ade80]" : "bg-body/20"
+                      }`}
+                    >
+                      <span className={`absolute size-5 rounded-full bg-white shadow transition-transform ${
+                        notifPerm === "granted" && !notifOptedOut ? "translate-x-6" : "translate-x-1"
+                      }`} />
+                    </button>
+                  </div>
+                  {notifPerm === "denied" && (
+                    <p className="mt-3 rounded-2xl bg-body/8 px-3 py-2.5 text-[11px] text-muted-foreground">
+                      Notifications are blocked. Go to your browser or device settings to allow them for this site.
+                    </p>
+                  )}
+                  {notifOptedOut && notifPerm !== "denied" && (
+                    <p className="mt-3 rounded-2xl bg-body/8 px-3 py-2.5 text-[11px] text-muted-foreground">
+                      Notifications paused. Toggle on to resume.
+                    </p>
+                  )}
+                </>
               )}
             </section>
           )}

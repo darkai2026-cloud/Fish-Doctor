@@ -4,7 +4,7 @@ import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Steth
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
-import { requestNotificationPermission, scheduleNotifications, loadInbox, markInboxRead, getUnreadCount, fetchAndMergeBroadcasts, startVisibilitySync, type InboxItem } from "@/hooks/use-notifications";
+import { requestNotificationPermission, scheduleNotifications, loadInbox, markInboxRead, getUnreadCount, fetchAndMergeBroadcasts, startVisibilitySync, ensurePushSubscription, type InboxItem } from "@/hooks/use-notifications";
 import { useKokoroTts } from "@/hooks/use-kokoro-tts";
 import { getMarketCache, fetchMarketPrices, isCacheStale } from "@/lib/market-cache";
 import { getLang, setLang, maybeTranslate, type Lang } from "@/lib/language";
@@ -111,6 +111,8 @@ function Index() {
     });
     // Pre-warm audio for existing inbox items in background (translate+TTS cached to IndexedDB)
     void prewarmNotifications(inbox, getLang());
+    // Re-register push subscription on every load so DB always has a valid entry
+    void ensurePushSubscription();
     // Pre-fetch market prices in background so market page opens instantly
     const farmProf = loadFarmProfile();
     const loc = farmProf?.locationLabel || "Ghana";
