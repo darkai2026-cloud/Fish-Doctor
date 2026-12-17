@@ -227,7 +227,7 @@ function Index() {
           </section>
           {error && <p role="alert" className="mt-2 text-xs text-urgent">{error}</p>}
 
-          <section aria-label="Pond care reminder" className={`pond-reminder mt-4 rounded-3xl border p-4 shadow-soft ${rainAlert ? "border-warn/25 bg-warn/10" : "border-body/15 bg-card"}`}>
+          <section aria-label="Pond care reminder" className={`pond-reminder mt-4 rounded-3xl border p-4 shadow-soft ${rainAlert ? "border-warn/25 bg-warn/10" : "border-body/15 bg-[#f5f5e8]"}`}>
             <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{rainAlert ? "Weather alert" : "Pond check"}</p>
               <h2 className="mt-0.5 font-display text-[15px] font-bold leading-snug text-primary">{rainAlert ? rainHours === 0 ? "Rain at your pond" : `Rain in ${rainHours} ${rainHours === 1 ? "hour" : "hours"}` : "A little care, every day"}</h2>
