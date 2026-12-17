@@ -4,31 +4,27 @@ export const Route = createFileRoute("/api/debug")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const errors: string[] = [];
+        const origin = new URL(request.url).origin;
 
-        // Try rendering the root component via SSR directly
+        // Fetch / and capture exact bytes
+        let homeStatus = 0;
+        let homeBody = "";
+        let homeError = "";
         try {
-          const url = new URL(request.url);
-          // Test what happens when we render /
-          const ssrTest = await fetch(`${url.origin}/`, {
-            headers: { "x-ssr-test": "1" },
-          }).catch(e => ({ status: -1, text: async () => String(e) }));
-          const body = await (ssrTest as Response).text().catch(() => "");
-          errors.push(`/ response: ${(ssrTest as Response).status} length=${body.length} preview=${body.slice(0, 200)}`);
+          const r = await fetch(`${origin}/`, { signal: AbortSignal.timeout(10000) });
+          homeStatus = r.status;
+          homeBody = await r.text();
         } catch (e) {
-          errors.push("ssr-test: " + String(e));
+          homeError = String(e);
         }
 
-        // Check process env
-        const info = {
+        return Response.json({
           node: process.version,
-          cwd: process.cwd(),
-          platform: process.platform,
-          env: process.env["NODE_ENV"],
-          errors,
-        };
-
-        return Response.json(info);
+          homeStatus,
+          homeBodyLength: homeBody.length,
+          homeBodyRaw: homeBody,
+          homeError,
+        });
       },
     },
   },
