@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/tts")({
             signal: AbortSignal.timeout(60000),
             body: JSON.stringify({
               text: text.slice(0, 500),
-              voice: "abena_twi_medium", // recommended natural Twi female voice
+              voice: "abena_twi_medium", // LOCKED: always abena_twi_medium — do not change
               speed: 1.0,
             }),
           });

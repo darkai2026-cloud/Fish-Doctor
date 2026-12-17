@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Camera, Home, LogOut, MessageCircle, Plus, Settings, ShoppingBag, Store, Trash2, User, X,
+  Bell, Camera, Home, LogOut, MessageCircle, Plus, Settings, ShoppingBag, Store, Trash2, User, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/media-utils";
@@ -14,6 +14,7 @@ import {
   type FarmProfile,
   type FishStockEntry,
 } from "@/lib/farm-profile";
+import { requestNotificationPermission } from "@/hooks/use-notifications";
 import { PageSkeleton } from "@/components/PageSkeleton";
 
 export const Route = createFileRoute("/settings")({
@@ -93,6 +94,12 @@ function SettingsPage() {
   const [fishStock, setFishStock] = useState<FishStockEntry[]>([{ species: "", count: "" }]);
   const [restockedAt, setRestockedAt] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // Notification permission state
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">("unsupported");
+  useEffect(() => {
+    if ("Notification" in window) setNotifPerm(Notification.permission);
+  }, []);
 
   const applyProfile = useCallback((p: FarmProfile) => {
     setExistingProfile(p);
@@ -442,6 +449,53 @@ function SettingsPage() {
               {saving ? "Saving…" : "Save changes"}
             </button>
           </form>
+
+          {/* Notifications */}
+          {notifPerm !== "unsupported" && (
+            <section className="mt-5 rounded-3xl border border-body/15 bg-card p-4 shadow-soft">
+              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notifications</h2>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-mind/15 text-mind">
+                    <Bell className="size-4" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-primary">Push Notifications</p>
+                    <p className="text-[11px] text-muted-foreground">Weather alerts, feeding reminders, and updates</p>
+                  </div>
+                </div>
+                {/* Toggle button */}
+                <button
+                  type="button"
+                  aria-label={notifPerm === "granted" ? "Notifications on" : "Notifications off"}
+                  onClick={async () => {
+                    if (notifPerm === "denied") return; // can't re-enable via JS
+                    if (notifPerm === "granted") {
+                      // We can't programmatically revoke — show info instead
+                      setNotifPerm("denied");
+                      return;
+                    }
+                    const granted = await requestNotificationPermission();
+                    setNotifPerm(granted ? "granted" : Notification.permission);
+                  }}
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                    notifPerm === "granted" ? "bg-[#4ade80]" : "bg-body/20"
+                  }`}
+                >
+                  <span
+                    className={`absolute size-5 rounded-full bg-white shadow transition-transform ${
+                      notifPerm === "granted" ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
+              {notifPerm === "denied" && (
+                <p className="mt-3 rounded-2xl bg-body/8 px-3 py-2.5 text-[11px] text-muted-foreground">
+                  To fully disable, turn off notifications for Fish Doctor in your device settings.
+                </p>
+              )}
+            </section>
+          )}
         </main>
 
         <nav

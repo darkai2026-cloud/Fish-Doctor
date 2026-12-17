@@ -6,12 +6,37 @@ export interface ProductItem {
   id: string;
   sellerId: string;
   sellerName: string;
+  category?: string;
   name: string;
   price: string;
   description: string;
   phone: string;
+  callPhone?: string;
+  chinaSupplier?: boolean;
   images: string[];
   createdAt: string;
+}
+
+function parseMeta(images: string[]): { images: string[]; category?: string; callPhone?: string; chinaSupplier?: boolean } {
+  // Last element may be a metadata marker: "__meta:{...}"
+  if (images.length > 0 && images[images.length - 1]?.startsWith("__meta:")) {
+    try {
+      const meta = JSON.parse(images[images.length - 1]!.slice(7)) as {
+        category?: string; callPhone?: string; chinaSupplier?: boolean;
+      };
+      return { images: images.slice(0, -1), ...meta };
+    } catch {}
+  }
+  return { images };
+}
+
+function buildImages(images: string[], category?: string, callPhone?: string, chinaSupplier?: boolean): string[] {
+  const meta: { category?: string; callPhone?: string; chinaSupplier?: boolean } = {};
+  if (category) meta.category = category;
+  if (callPhone) meta.callPhone = callPhone;
+  if (chinaSupplier) meta.chinaSupplier = chinaSupplier;
+  if (Object.keys(meta).length === 0) return images;
+  return [...images, `__meta:${JSON.stringify(meta)}`];
 }
 
 function mapRow(r: {
@@ -25,15 +50,19 @@ function mapRow(r: {
   images: string[];
   created_at: Date;
 }): ProductItem {
+  const { images, category, callPhone, chinaSupplier } = parseMeta(Array.isArray(r.images) ? r.images : []);
   return {
     id: r.id,
     sellerId: r.seller_id,
     sellerName: r.seller_name,
+    category,
     name: r.name,
     price: r.price,
     description: r.description,
     phone: r.phone ?? "",
-    images: Array.isArray(r.images) ? r.images : [],
+    callPhone,
+    chinaSupplier,
+    images,
     createdAt: r.created_at.toISOString(),
   };
 }
@@ -86,10 +115,13 @@ export const Route = createFileRoute("/api/products")({
         let body: {
           sellerId?: string;
           sellerName?: string;
+          category?: string;
           name?: string;
           price?: string;
           description?: string;
           phone?: string;
+          callPhone?: string;
+          chinaSupplier?: boolean;
           images?: string[];
         };
         try {
@@ -102,7 +134,11 @@ export const Route = createFileRoute("/api/products")({
         const price = body.price?.trim();
         const description = body.description?.trim() ?? "";
         const phone = body.phone?.trim() ?? "";
-        const images = Array.isArray(body.images) ? body.images.slice(0, 1) : [];
+        const callPhone = body.callPhone?.trim() || undefined;
+        const chinaSupplier = body.chinaSupplier ?? false;
+        const category = body.category?.trim() || undefined;
+        const rawImages = Array.isArray(body.images) ? body.images.slice(0, 1) : [];
+        const images = buildImages(rawImages, category, callPhone, chinaSupplier);
         const sellerId = body.sellerId?.trim();
         const sellerName = body.sellerName?.trim() || "Fish Keeper";
 
@@ -132,11 +168,14 @@ export const Route = createFileRoute("/api/products")({
             id,
             sellerId,
             sellerName,
+            category,
             name,
             price,
             description,
             phone,
-            images,
+            callPhone,
+            chinaSupplier: chinaSupplier || undefined,
+            images: rawImages,
             createdAt: new Date().toISOString(),
           };
           return Response.json({ ok: true, product: item });
@@ -150,10 +189,13 @@ export const Route = createFileRoute("/api/products")({
         let body: {
           id?: string;
           sellerId?: string;
+          category?: string;
           name?: string;
           price?: string;
           description?: string;
           phone?: string;
+          callPhone?: string;
+          chinaSupplier?: boolean;
           images?: string[];
         };
         try {
@@ -168,7 +210,11 @@ export const Route = createFileRoute("/api/products")({
         const price = body.price?.trim();
         const description = body.description?.trim() ?? "";
         const phone = body.phone?.trim() ?? "";
-        const images = Array.isArray(body.images) ? body.images.slice(0, 1) : [];
+        const callPhone = body.callPhone?.trim() || undefined;
+        const chinaSupplier = body.chinaSupplier ?? false;
+        const category = body.category?.trim() || undefined;
+        const rawImages = Array.isArray(body.images) ? body.images.slice(0, 1) : [];
+        const images = buildImages(rawImages, category, callPhone, chinaSupplier);
 
         if (!id || !sellerId || !name || !price || images.length === 0) {
           return Response.json({ error: "Missing required fields." }, { status: 400 });

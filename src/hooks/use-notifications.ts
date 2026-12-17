@@ -153,6 +153,40 @@ export interface WeatherInfo {
   tempC: number | null;
 }
 
+/**
+ * startBackgroundSync — registers a ServiceWorker message listener so the SW
+ * can trigger a broadcast fetch when a periodic-sync fires in the background.
+ * Safe to call multiple times; attaches only one listener per page lifetime.
+ */
+let _swSyncStarted = false;
+export function startBackgroundSync(): void {
+  if (_swSyncStarted || !("serviceWorker" in navigator)) return;
+  _swSyncStarted = true;
+  navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
+    if ((event.data as { type?: string })?.type === "BACKGROUND_FETCH") {
+      void fetchAndMergeBroadcasts();
+    }
+  });
+}
+
+/**
+ * startVisibilitySync — calls fetchAndMergeBroadcasts every time the page
+ * becomes visible again (tab switch, home-screen return, etc.).
+ * Safe to call multiple times; attaches only one listener per page lifetime.
+ */
+let _visibilitySyncStarted = false;
+export function startVisibilitySync(): void {
+  if (_visibilitySyncStarted) return;
+  _visibilitySyncStarted = true;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      void fetchAndMergeBroadcasts();
+    }
+  });
+  // Also start the SW background-fetch relay
+  startBackgroundSync();
+}
+
 export function scheduleNotifications(weather: WeatherInfo) {
   const now = Date.now();
   const keys = getStorageKeys();

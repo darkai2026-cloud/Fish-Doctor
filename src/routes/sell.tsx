@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, Home, MessageCircle, Pencil, Settings, ShoppingBag, Store, Trash2, X } from "lucide-react";
+import { Camera, Home, MessageCircle, Pencil, Phone, Settings, ShoppingBag, Store, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/media-utils";
 import { loadAuthUser, loadFarmProfile, type AuthUser } from "@/lib/farm-profile";
@@ -31,6 +31,19 @@ const CURRENCIES = [
   { code: "GBP", symbol: "£",   label: "GBP" },
   { code: "EUR", symbol: "€",   label: "EUR" },
   { code: "NGN", symbol: "₦",   label: "Naira" },
+  { code: "CNY", symbol: "¥",   label: "Yuan" },
+];
+
+const CATEGORIES = [
+  "Fresh Fish",
+  "Dried Fish",
+  "Live Fish",
+  "Fish Feed",
+  "Pond Supplies",
+  "Frozen Fish",
+  "Fish Fingerlings",
+  "Organic Fertiliser",
+  "Equipment & Tools",
 ];
 
 export function formatPrice(raw: string): { symbol: string; amount: string } {
@@ -64,11 +77,14 @@ function SellPage() {
   const [pageLoading, setPageLoading] = useState(true);
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [category, setCategory] = useState(CATEGORIES[0]!);
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState(CURRENCIES[0]!.symbol);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [phone, setPhone] = useState("");
+  const [callPhone, setCallPhone] = useState("");
+  const [chinaSupplier, setChinaSupplier] = useState(false);
   const [images, setImages] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -107,15 +123,16 @@ function SellPage() {
   }
 
   function resetForm() {
-    setEditingId(null); setName(""); setCurrency(CURRENCIES[0]!.symbol);
-    setAmount(""); setDescription(""); setPhone(""); setImages([]);
+    setEditingId(null); setCategory(CATEGORIES[0]!); setName(""); setCurrency(CURRENCIES[0]!.symbol);
+    setAmount(""); setDescription(""); setPhone(""); setCallPhone(""); setChinaSupplier(false); setImages([]);
   }
 
   function startEdit(item: ProductItem) {
-    setEditingId(item.id); setName(item.name);
+    setEditingId(item.id); setCategory(item.category || CATEGORIES[0]!); setName(item.name);
     const { symbol, amount: amt } = formatPrice(item.price);
     setCurrency(symbol || CURRENCIES[0]!.symbol); setAmount(amt);
     setDescription(item.description); setPhone(item.phone ?? "");
+    setCallPhone(item.callPhone ?? ""); setChinaSupplier(item.chinaSupplier ?? false);
     setImages(item.images);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -135,10 +152,14 @@ function SellPage() {
         body: JSON.stringify({
           id: editingId ?? undefined,
           sellerId: user.id, sellerName,
+          category,
           name: name.trim(),
           price: `${currency} ${amount.trim()}`,
           description: description.trim(),
-          phone: phone.trim(), images,
+          phone: phone.trim(),
+          callPhone: callPhone.trim() || undefined,
+          chinaSupplier,
+          images,
         }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string; product?: ProductItem };
@@ -215,6 +236,19 @@ function SellPage() {
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImagePick} />
             </div>
 
+            {/* Category */}
+            <Field label="Category">
+              <select
+                value={category}
+                onChange={e => setCategory(e.target.value)}
+                className="w-full border-b border-body/20 bg-transparent py-2 text-sm text-primary outline-none focus:border-primary"
+              >
+                {CATEGORIES.map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </Field>
+
             {/* Name */}
             <Field label="Product name">
               <input
@@ -267,6 +301,27 @@ function SellPage() {
               <p className="text-[10px] text-muted-foreground mt-1">Buyers will message you here.</p>
             </Field>
 
+            {/* Call number (optional) */}
+            <Field label="Phone call number (optional)">
+              <input
+                type="tel" value={callPhone}
+                onChange={e => setCallPhone(e.target.value)}
+                placeholder="+233 XX XXX XXXX"
+                className={inputCls}
+              />
+            </Field>
+
+            {/* China supplier */}
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={chinaSupplier}
+                onChange={e => setChinaSupplier(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              <span className="text-sm text-primary">China supplier / imported stock 🇨🇳</span>
+            </label>
+
             <button
               type="submit" disabled={saving}
               className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground active:opacity-80 disabled:opacity-40"
@@ -299,6 +354,9 @@ function SellPage() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-primary">{item.name}</p>
                         <p className="text-xs text-muted-foreground">{symbol}{amt}</p>
+                        {item.chinaSupplier && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-600 border border-red-100">🇨🇳 Imported</span>
+                        )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <button

@@ -80,29 +80,18 @@ self.addEventListener("message", e => {
   }
 });
 
-// Periodic background sync for scheduled notifications
+// Periodic background sync — notify open clients to fetch broadcasts.
+// The SW cannot call /api/ SSR routes directly, so it delegates to the page.
 self.addEventListener("periodicsync", e => {
   if (e.tag === "fish-doctor-checkin") {
-    e.waitUntil(sendScheduledNotification());
+    e.waitUntil(notifyClientsToFetch());
   }
 });
 
-async function sendScheduledNotification() {
-  // Read stored schedule from IndexedDB or just send a morning check-in
-  const hour = new Date().getHours();
-  if (hour >= 7 && hour < 9) {
-    const msgs = [
-      "Morning! Time to check on your fish 🌅",
-      "Good morning! How's the pond today? 🌊",
-      "Start your day right — a quick pond check goes a long way 🐟",
-    ];
-    const msg = msgs[Math.floor(Math.random() * msgs.length)];
-    await self.registration.showNotification("Good Morning", {
-      body: msg,
-      icon: "/icon-192.png",
-      badge: "/icon-72.png",
-      tag: "daily-checkin",
-      data: { url: "/" },
-    });
+async function notifyClientsToFetch() {
+  const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (list.length === 0) return; // no open clients — skip
+  for (const client of list) {
+    client.postMessage({ type: "BACKGROUND_FETCH" });
   }
 }

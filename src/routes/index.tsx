@@ -4,7 +4,7 @@ import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Steth
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
-import { requestNotificationPermission, scheduleNotifications, loadInbox, markInboxRead, getUnreadCount, fetchAndMergeBroadcasts, type InboxItem } from "@/hooks/use-notifications";
+import { requestNotificationPermission, scheduleNotifications, loadInbox, markInboxRead, getUnreadCount, fetchAndMergeBroadcasts, startVisibilitySync, type InboxItem } from "@/hooks/use-notifications";
 import { useKokoroTts } from "@/hooks/use-kokoro-tts";
 import { getMarketCache, fetchMarketPrices, isCacheStale } from "@/lib/market-cache";
 import { getLang, setLang, maybeTranslate, type Lang } from "@/lib/language";
@@ -93,6 +93,8 @@ function Index() {
   useEffect(() => { setNow(new Date()); setAuto(!window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
   useEffect(() => {
     if ("Notification" in window) setNotifGranted(Notification.permission === "granted");
+    // Start visibility + SW background-fetch sync
+    startVisibilitySync();
     // Load inbox on mount
     const inbox = loadInbox();
     setInbox(inbox);
