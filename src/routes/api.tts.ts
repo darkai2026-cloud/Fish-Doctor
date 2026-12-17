@@ -26,9 +26,6 @@ export const Route = createFileRoute("/api/tts")({
           return Response.json({ error: "text is required" }, { status: 400 });
         }
 
-        // Truncate to 500 chars to keep latency and cost low
-        const input = text.slice(0, 500);
-
         const upstream = await fetch(`${OPENROUTER_BASE}/audio/speech`, {
           method: "POST",
           headers: {
@@ -39,9 +36,8 @@ export const Route = createFileRoute("/api/tts")({
           },
           signal: AbortSignal.timeout(30000),
           body: JSON.stringify({
-            model: "hexgrad/kokoro-82m",
-            input,
-            voice: "af_heart",
+            model: "fish-audio/s3-pro:free",
+            input: text.slice(0, 500),
             response_format: "mp3",
             speed: 1,
           }),
@@ -50,10 +46,9 @@ export const Route = createFileRoute("/api/tts")({
         if (!upstream.ok) {
           const err = await upstream.text().catch(() => upstream.statusText);
           console.error("TTS upstream error", upstream.status, err.slice(0, 200));
-          return Response.json({ error: "TTS unavailable. Please try again." }, { status: 502 });
+          return Response.json({ error: "TTS unavailable." }, { status: 502 });
         }
 
-        // Stream the raw mp3 bytes back to the client
         return new Response(upstream.body, {
           status: 200,
           headers: {
