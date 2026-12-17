@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { OPENROUTER_BASE } from "@/lib/together";
 
-const KHAYA_KEY = "usr__8gOmPGiUCk67GT5pchyofEEQUPPgn-Zi5EEiupcUXg";
+const ABENA_KEY = "sk_4633d92142a34a77a0341e914b205cb1";
+// const KHAYA_KEY = "usr__8gOmPGiUCk67GT5pchyofEEQUPPgn-Zi5EEiupcUXg"; // kept for reference
 
 export const Route = createFileRoute("/api/tts")({
   server: {
@@ -18,30 +19,48 @@ export const Route = createFileRoute("/api/tts")({
         }
         if (!text) return Response.json({ error: "text is required" }, { status: 400 });
 
-        // ── TWI: use Khaya TTS ────────────────────────────────────────────
+        // ── TWI: Abena AI — native female Twi voice ───────────────────────
         if (lang === "twi") {
-          const khaya = await fetch("https://api.khaya.ai/tts/v1/synthesize", {
+          // Khaya TTS (commented out, replaced by Abena AI):
+          // const khaya = await fetch("https://api.khaya.ai/tts/v1/synthesize", { ... });
+
+          const abena = await fetch("https://abena.mobobi.com/playground/api/v1/tts/synthesize/", {
             method: "POST",
             headers: {
-              Authorization: `Bearer ${KHAYA_KEY}`,
+              Authorization: `Bearer ${ABENA_KEY}`,
               "Content-Type": "application/json",
             },
-            signal: AbortSignal.timeout(30000),
-            body: JSON.stringify({ text: text.slice(0, 500), language: "twi", speaker: "female" }),
+            signal: AbortSignal.timeout(60000),
+            body: JSON.stringify({
+              text: text.slice(0, 500),
+              voice: "abena_twi_medium", // recommended natural Twi female voice
+              speed: 1.0,
+            }),
           });
-          if (khaya.ok && khaya.body) {
-            const ct = khaya.headers.get("Content-Type") ?? "audio/wav";
-            return new Response(khaya.body, {
-              status: 200,
-              headers: { "Content-Type": ct, "Cache-Control": "no-store" },
-            });
+
+          if (abena.ok) {
+            const data = (await abena.json()) as {
+              status?: string;
+              audio_base64?: string;
+              message?: string;
+            };
+            if (data.status === "success" && data.audio_base64) {
+              // Decode base64 WAV and return as audio stream
+              const wavBytes = Buffer.from(data.audio_base64, "base64");
+              return new Response(wavBytes, {
+                status: 200,
+                headers: { "Content-Type": "audio/wav", "Cache-Control": "no-store" },
+              });
+            }
+            console.error("Abena TTS error:", data.message ?? JSON.stringify(data).slice(0, 200));
+          } else {
+            const errText = await abena.text().catch(() => abena.statusText);
+            console.error("Abena TTS HTTP error", abena.status, errText.slice(0, 200));
           }
-          const errText = await khaya.text().catch(() => khaya.statusText);
-          console.error("Khaya TTS error", khaya.status, errText.slice(0, 200));
-          // Fall through to English TTS with the translated text
+          // Fall through to English TTS if Abena fails
         }
 
-        // ── English (or TWI fallback): Fish Audio S3 Pro via OpenRouter ──
+        // ── English: Fish Audio S3 Pro via OpenRouter ─────────────────────
         const apiKey =
           process.env["OPENROUTER_API_KEY"] ??
           process.env["TOGETHER_API_KEY"] ??
