@@ -826,7 +826,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         fetch("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: translated }),
+          body: JSON.stringify({ text: translated, lang }),
         })
       )
       .then(res => res.ok ? res.blob() : Promise.reject())

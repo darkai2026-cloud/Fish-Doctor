@@ -1,11 +1,14 @@
 /**
  * useTts
- * Calls the /api/tts server route which proxies to Fish Audio S3 Pro via OpenRouter.
- * Realistic voice, low latency, uses the existing OPENROUTER_API_KEY on the server.
+ * Calls /api/tts — Fish Audio S3 Pro for English, Khaya TTS for Twi.
+ * Cache keyed by `id::lang` so replays never hit the API again.
  */
 import { useCallback, useRef, useState } from "react";
 
 type TtsState = "idle" | "loading" | "playing";
+
+// Module-level cache: key = `${id}::${lang}`, value = object URL
+const audioCache = new Map<string, string>();
 
 export function useKokoroTts() {
   const [state, setState] = useState<TtsState>("idle");
@@ -22,26 +25,38 @@ export function useKokoroTts() {
     setActiveId(null);
   }, []);
 
-  const speak = useCallback(async (id: string, text: string) => {
+  const speak = useCallback(async (id: string, text: string, lang: string = "en") => {
+    const cacheKey = `${id}::${lang}`;
+
     if (activeId === id) { stop(); return; }
     stop();
     setState("loading");
     setActiveId(id);
+
+    const playUrl = (url: string) => {
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => { setState("idle"); setActiveId(null); audioRef.current = null; };
+      audio.onerror = () => { setState("idle"); setActiveId(null); audioRef.current = null; };
+      setState("playing");
+      audio.play().catch(() => { setState("idle"); setActiveId(null); });
+    };
+
+    // Free replay from cache
+    const cached = audioCache.get(cacheKey);
+    if (cached) { playUrl(cached); return; }
+
     try {
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, lang }),
       });
       if (!res.ok) { setState("idle"); setActiveId(null); return; }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => { URL.revokeObjectURL(url); setState("idle"); setActiveId(null); };
-      audio.onerror = () => { URL.revokeObjectURL(url); setState("idle"); setActiveId(null); };
-      setState("playing");
-      await audio.play();
+      audioCache.set(cacheKey, url);
+      playUrl(url);
     } catch {
       setState("idle");
       setActiveId(null);

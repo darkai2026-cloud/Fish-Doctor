@@ -286,7 +286,14 @@ function Index() {
                           <button
                             onClick={() => {
                               const text = `${item.title}. ${item.body}`;
-                              void maybeTranslate(text, lang).then(t => speak(item.id, t));
+                              if (lang === "twi") {
+                                // Translate first, then speak the Twi text via Khaya TTS
+                                void maybeTranslate(text, lang).then(translated =>
+                                  speak(item.id, translated, "twi")
+                                );
+                              } else {
+                                speak(item.id, text, "en");
+                              }
                             }}
                             aria-label={ttsId === item.id ? (ttsState === "loading" ? "Loading voice…" : "Stop") : "Read aloud"}
                             className="mt-0.5 shrink-0 grid size-8 place-items-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20 active:scale-95"
