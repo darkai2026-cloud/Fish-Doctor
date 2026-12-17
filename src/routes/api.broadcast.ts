@@ -7,7 +7,9 @@ const VAPID_PUBLIC_KEY  = process.env["VAPID_PUBLIC_KEY"]  ?? "BEfo9Lcy6JN_q71g7
 const VAPID_PRIVATE_KEY = process.env["VAPID_PRIVATE_KEY"] ?? "QdnuSnZzLbwHMsS9Aqb8xUrjzZ63iOPTfjKjabjpz-g";
 
 // Lazy-load web-push so the client bundle never touches it
+let _webPushInstance: typeof import("web-push") | null = null;
 async function getWebPush() {
+  if (_webPushInstance) return _webPushInstance;
   const wp = await import(/* @vite-ignore */ "web-push") as typeof import("web-push");
   const lib = (wp as unknown as { default?: typeof import("web-push") }).default ?? wp;
   lib.setVapidDetails(
@@ -15,6 +17,7 @@ async function getWebPush() {
     VAPID_PUBLIC_KEY,
     VAPID_PRIVATE_KEY
   );
+  _webPushInstance = lib;
   return lib;
 }
 

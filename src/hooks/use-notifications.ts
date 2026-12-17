@@ -141,33 +141,65 @@ export async function requestNotificationPermission(): Promise<boolean> {
 export async function ensurePushSubscription(): Promise<void> {
   if (typeof window === "undefined") return;
   if (!("Notification" in window) || Notification.permission !== "granted") return;
+  // Force re-subscribe if the stored endpoint is from before the real VAPID key was deployed
+  // by clearing the stored key once so subscribePush sees it as "different or stale"
+  const VAPID_VERSION_KEY = "fd-vapid-v";
+  const CURRENT_VERSION   = "2"; // bump this whenever VAPID keys change
+  if (localStorage.getItem(VAPID_VERSION_KEY) !== CURRENT_VERSION) {
+    localStorage.removeItem("push-subscription"); // forces unsubscribe+resubscribe in subscribePush
+    localStorage.setItem(VAPID_VERSION_KEY, CURRENT_VERSION);
+  }
   await subscribePush();
 }
 
 async function subscribePush() {
-  // Real VAPID public key — matches VAPID_PUBLIC_KEY on the server
   const VAPID_PUBLIC_KEY = "BEfo9Lcy6JN_q71g7QNTXJDbwJa4_3K031hrNYPdPXwy7KRoK9IhZvrd_-w_7zkuNtvivTr0SCApebuKdSrhc38";
   try {
     if (!("serviceWorker" in navigator)) return;
     const registration = await navigator.serviceWorker.ready;
+
+    // Always unsubscribe the old subscription first — it may have been created
+    // with the old placeholder VAPID key and will silently fail on push delivery.
     const existing = await registration.pushManager.getSubscription();
-    const sub = existing ?? await registration.pushManager.subscribe({
+    if (existing) {
+      // If the endpoint already matches what we stored, skip re-subscribing
+      const stored = localStorage.getItem("push-subscription");
+      if (stored === existing.endpoint) {
+        // Still POST it to DB in case it's missing there
+        const key  = existing.getKey("p256dh");
+        const auth = existing.getKey("auth");
+        if (key && auth) {
+          const p256dh  = btoa(String.fromCharCode(...new Uint8Array(key)));
+          const authStr = btoa(String.fromCharCode(...new Uint8Array(auth)));
+          await fetch("/api/push-subscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: getUserId(), endpoint: existing.endpoint, p256dh, auth: authStr }),
+          }).catch(() => {});
+        }
+        return;
+      }
+      // Different or stale — unsubscribe and re-create with real VAPID key
+      await existing.unsubscribe().catch(() => {});
+    }
+
+    const sub = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
     });
-    // Persist endpoint locally
+
     try { localStorage.setItem("push-subscription", sub.endpoint); } catch {}
-    // Send full subscription to server so it can push to us when app is closed
-    const userId = getUserId();
-    const key = sub.getKey("p256dh");
+
+    const key  = sub.getKey("p256dh");
     const auth = sub.getKey("auth");
     if (!key || !auth) return;
-    const p256dh = btoa(String.fromCharCode(...new Uint8Array(key)));
+    const p256dh  = btoa(String.fromCharCode(...new Uint8Array(key)));
     const authStr = btoa(String.fromCharCode(...new Uint8Array(auth)));
+
     await fetch("/api/push-subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, endpoint: sub.endpoint, p256dh, auth: authStr }),
+      body: JSON.stringify({ userId: getUserId(), endpoint: sub.endpoint, p256dh, auth: authStr }),
     });
   } catch (err) {
     console.warn("Push subscription failed:", err);
