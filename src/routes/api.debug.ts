@@ -3,50 +3,32 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/debug")({
   server: {
     handlers: {
-      GET: async () => {
-        // Try to do what SSR does — import and run the React render path
+      GET: async ({ request }) => {
         const errors: string[] = [];
 
-        // Test 1: Can we import farm-profile?
+        // Try rendering the root component via SSR directly
         try {
-          await import("@/lib/farm-profile");
+          const url = new URL(request.url);
+          // Test what happens when we render /
+          const ssrTest = await fetch(`${url.origin}/`, {
+            headers: { "x-ssr-test": "1" },
+          }).catch(e => ({ status: -1, text: async () => String(e) }));
+          const body = await (ssrTest as Response).text().catch(() => "");
+          errors.push(`/ response: ${(ssrTest as Response).status} length=${body.length} preview=${body.slice(0, 200)}`);
         } catch (e) {
-          errors.push("farm-profile: " + String(e));
+          errors.push("ssr-test: " + String(e));
         }
 
-        // Test 2: Can we import use-notifications?
-        try {
-          await import("@/hooks/use-notifications");
-        } catch (e) {
-          errors.push("use-notifications: " + String(e));
-        }
-
-        // Test 3: Can we import market-cache?
-        try {
-          await import("@/lib/market-cache");
-        } catch (e) {
-          errors.push("market-cache: " + String(e));
-        }
-
-        // Test 4: Can we import together (AI)?
-        try {
-          await import("@/lib/together");
-        } catch (e) {
-          errors.push("together: " + String(e));
-        }
-
-        // Test 5: Can we import db.server?
-        try {
-          await import("@/lib/db.server");
-        } catch (e) {
-          errors.push("db.server: " + String(e));
-        }
-
-        return Response.json({
-          ok: errors.length === 0,
+        // Check process env
+        const info = {
           node: process.version,
+          cwd: process.cwd(),
+          platform: process.platform,
+          env: process.env["NODE_ENV"],
           errors,
-        });
+        };
+
+        return Response.json(info);
       },
     },
   },
