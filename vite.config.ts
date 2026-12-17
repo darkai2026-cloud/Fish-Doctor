@@ -13,5 +13,12 @@ export default defineConfig({
   tanstackStart: {
     server: { entry: "server" },
   },
-  nitro: { preset: "node-server" },
+  nitro: {
+    preset: "node-server",
+    esbuild: {
+      options: {
+        target: "node20",
+      },
+    },
+  },
 });
