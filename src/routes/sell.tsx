@@ -1,6 +1,6 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+﻿import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, Home, MessageCircle, Pencil, Phone, Settings, ShoppingBag, Store, Trash2, X } from "lucide-react";
+import { Camera, Home, MapPin, MessageCircle, Pencil, Phone, Settings, ShoppingBag, Store, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/media-utils";
 import { loadAuthUser, loadFarmProfile, type AuthUser } from "@/lib/farm-profile";
@@ -10,7 +10,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 export const Route = createFileRoute("/sell")({
   head: () => ({
     meta: [
-      { title: "Sell — Fish Doctor" },
+      { title: "Sell â€” Fish Doctor" },
       { name: "description", content: "List fish, feed, or pond supplies for sale." },
     ],
   }),
@@ -26,24 +26,27 @@ const nav = [
 ];
 
 const CURRENCIES = [
-  { code: "GHS", symbol: "GH₵", label: "Cedis" },
+  { code: "GHS", symbol: "GHâ‚µ", label: "Cedis" },
   { code: "USD", symbol: "$",   label: "USD" },
-  { code: "GBP", symbol: "£",   label: "GBP" },
-  { code: "EUR", symbol: "€",   label: "EUR" },
-  { code: "NGN", symbol: "₦",   label: "Naira" },
-  { code: "CNY", symbol: "¥",   label: "Yuan" },
+  { code: "GBP", symbol: "Â£",   label: "GBP" },
+  { code: "EUR", symbol: "â‚¬",   label: "EUR" },
+  { code: "NGN", symbol: "â‚¦",   label: "Naira" },
+  { code: "CNY", symbol: "Â¥",   label: "Yuan" },
 ];
 
 const CATEGORIES = [
-  "Fresh Fish",
-  "Dried Fish",
-  "Live Fish",
-  "Fish Feed",
-  "Pond Supplies",
-  "Frozen Fish",
-  "Fish Fingerlings",
-  "Organic Fertiliser",
-  "Equipment & Tools",
+  "Fresh Fish", "Dried Fish", "Live Fish", "Fish Feed", "Pond Supplies",
+  "Frozen Fish", "Fish Fingerlings", "Organic Fertiliser", "Equipment & Tools",
+];
+
+// Common countries + African countries for autocomplete
+const COUNTRIES = [
+  "Ghana","Nigeria","South Africa","Kenya","Tanzania","Uganda","Ethiopia","Senegal",
+  "Cameroon","CÃ´te d'Ivoire","Ivory Coast","Togo","Benin","Zambia","Zimbabwe",
+  "Malawi","Mozambique","Rwanda","Madagascar","Egypt","Morocco","Tunisia","Algeria",
+  "United States","United Kingdom","Canada","Australia","Germany","France","China",
+  "India","Brazil","Netherlands","Spain","Italy","Portugal","United Arab Emirates",
+  "Saudi Arabia","Qatar","Singapore","Malaysia","Japan","South Korea",
 ];
 
 export function formatPrice(raw: string): { symbol: string; amount: string } {
@@ -55,16 +58,62 @@ export function formatPrice(raw: string): { symbol: string; amount: string } {
   return { symbol: "", amount: raw };
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <label className="block text-xs font-medium text-muted-foreground">{label}</label>
+      <label className="block text-xs font-medium text-muted-foreground">
+        {label}{required && <span className="text-urgent ml-0.5">*</span>}
+      </label>
       {children}
     </div>
   );
 }
 
 const inputCls = "w-full border-b border-body/20 bg-transparent py-2 text-sm text-primary outline-none focus:border-primary placeholder:text-muted-foreground/50";
+
+function LocationInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+
+  function handleChange(v: string) {
+    onChange(v);
+    if (v.trim().length < 1) { setSuggestions([]); setOpen(false); return; }
+    const q = v.toLowerCase();
+    const filtered = COUNTRIES.filter(c => c.toLowerCase().startsWith(q)).slice(0, 6);
+    setSuggestions(filtered);
+    setOpen(filtered.length > 0);
+  }
+
+  return (
+    <div className="relative">
+      <div className="flex items-center gap-1">
+        <MapPin className="size-3.5 text-muted-foreground shrink-0" />
+        <input
+          type="text" value={value}
+          onChange={e => handleChange(e.target.value)}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          placeholder="e.g. Ghana, South Africaâ€¦"
+          className={inputCls}
+        />
+      </div>
+      {open && (
+        <ul className="absolute z-10 mt-1 w-full rounded-xl border border-body/15 bg-card shadow-soft overflow-hidden">
+          {suggestions.map(s => (
+            <li key={s}>
+              <button
+                type="button"
+                className="w-full px-3 py-2 text-left text-sm text-primary hover:bg-muted/30"
+                onMouseDown={() => { onChange(s); setOpen(false); }}
+              >
+                {s}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function SellPage() {
   const navigate = useNavigate();
@@ -81,10 +130,11 @@ function SellPage() {
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState(CURRENCIES[0]!.symbol);
   const [amount, setAmount] = useState("");
+  const [quantity, setQuantity] = useState("");
+  const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
   const [phone, setPhone] = useState("");
   const [callPhone, setCallPhone] = useState("");
-  const [chinaSupplier, setChinaSupplier] = useState(false);
   const [images, setImages] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -107,6 +157,8 @@ function SellPage() {
     setUser(auth);
     const farm = loadFarmProfile();
     setSellerName(farm?.farmName?.trim() || auth.name || "Fish Keeper");
+    // Pre-fill location from farm profile
+    if (farm?.locationLabel) setLocation(farm.locationLabel);
     void fetchMyListings(auth.id).finally(() => setPageLoading(false));
   }, [navigate, fetchMyListings]);
 
@@ -124,15 +176,20 @@ function SellPage() {
 
   function resetForm() {
     setEditingId(null); setCategory(CATEGORIES[0]!); setName(""); setCurrency(CURRENCIES[0]!.symbol);
-    setAmount(""); setDescription(""); setPhone(""); setCallPhone(""); setChinaSupplier(false); setImages([]);
+    setAmount(""); setQuantity(""); setDescription(""); setPhone(""); setCallPhone(""); setImages([]);
+    // Keep location pre-filled from profile
+    const farm = loadFarmProfile();
+    if (farm?.locationLabel) setLocation(farm.locationLabel);
+    else setLocation("");
   }
 
   function startEdit(item: ProductItem) {
     setEditingId(item.id); setCategory(item.category || CATEGORIES[0]!); setName(item.name);
     const { symbol, amount: amt } = formatPrice(item.price);
     setCurrency(symbol || CURRENCIES[0]!.symbol); setAmount(amt);
+    setQuantity(item.quantity ?? ""); setLocation(item.location ?? "");
     setDescription(item.description); setPhone(item.phone ?? "");
-    setCallPhone(item.callPhone ?? ""); setChinaSupplier(item.chinaSupplier ?? false);
+    setCallPhone(item.callPhone ?? "");
     setImages(item.images);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -140,9 +197,13 @@ function SellPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
-    if (!name.trim() || !amount.trim()) { toast.error("Name and price required."); return; }
-    if (!images.length) { toast.error("Add a photo."); return; }
-    if (!phone.trim()) { toast.error("Add your WhatsApp number."); return; }
+    if (!images.length)   { toast.error("Add a product photo."); return; }
+    if (!name.trim())     { toast.error("Enter a product name."); return; }
+    if (!category)        { toast.error("Choose a category."); return; }
+    if (!amount.trim())   { toast.error("Enter a price."); return; }
+    if (!quantity.trim()) { toast.error("Enter the quantity available."); return; }
+    if (!location.trim()) { toast.error("Enter your location."); return; }
+    if (!phone.trim())    { toast.error("Add your WhatsApp number."); return; }
 
     setSaving(true);
     try {
@@ -152,13 +213,13 @@ function SellPage() {
         body: JSON.stringify({
           id: editingId ?? undefined,
           sellerId: user.id, sellerName,
-          category,
-          name: name.trim(),
+          category, name: name.trim(),
           price: `${currency} ${amount.trim()}`,
           description: description.trim(),
           phone: phone.trim(),
           callPhone: callPhone.trim() || undefined,
-          chinaSupplier,
+          location: location.trim(),
+          quantity: quantity.trim(),
           images,
         }),
       });
@@ -194,7 +255,6 @@ function SellPage() {
       <div className="mx-auto min-h-dvh max-w-[420px] bg-linear-to-b from-surface to-background">
         <main className="px-5 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))]">
 
-          {/* Header */}
           <div className="flex items-center justify-between mb-6">
             <h1 className="text-lg font-bold text-primary">
               {editingId ? "Edit listing" : "New listing"}
@@ -208,27 +268,20 @@ function SellPage() {
 
           <form onSubmit={handleSubmit} className="space-y-5">
 
-            {/* Photo */}
+            {/* Photo â€” required */}
             <div>
-              <p className="text-xs font-medium text-muted-foreground mb-2">Photo</p>
+              <p className="text-xs font-medium text-muted-foreground mb-2">Photo <span className="text-urgent">*</span></p>
               {images[0] ? (
                 <div className="relative w-full h-44 rounded-xl overflow-hidden bg-muted/30">
                   <img src={images[0]} alt="" className="w-full h-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => setImages([])}
-                    aria-label="Remove photo"
-                    className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-black/50 text-white"
-                  >
+                  <button type="button" onClick={() => setImages([])} aria-label="Remove photo"
+                    className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-black/50 text-white">
                     <X className="size-3.5" />
                   </button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="flex w-full h-32 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-body/20 bg-card text-muted-foreground hover:bg-muted/30"
-                >
+                <button type="button" onClick={() => fileRef.current?.click()}
+                  className="flex w-full h-32 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-body/20 bg-card text-muted-foreground hover:bg-muted/30">
                   <Camera className="size-6" />
                   <span className="text-xs">Tap to add photo</span>
                 </button>
@@ -236,97 +289,67 @@ function SellPage() {
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImagePick} />
             </div>
 
-            {/* Category */}
-            <Field label="Category">
-              <select
-                value={category}
-                onChange={e => setCategory(e.target.value)}
-                className="w-full border-b border-body/20 bg-transparent py-2 text-sm text-primary outline-none focus:border-primary"
-              >
-                {CATEGORIES.map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
+            {/* Category â€” required */}
+            <Field label="Category" required>
+              <select value={category} onChange={e => setCategory(e.target.value)}
+                className="w-full border-b border-body/20 bg-transparent py-2 text-sm text-primary outline-none focus:border-primary">
+                {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </Field>
 
-            {/* Name */}
-            <Field label="Product name">
-              <input
-                type="text" required value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="e.g. Fresh Tilapia (1 kg)"
-                className={inputCls}
-              />
+            {/* Product name â€” required */}
+            <Field label="Product name" required>
+              <input type="text" required value={name} onChange={e => setName(e.target.value)}
+                placeholder="e.g. Fresh Tilapia (1 kg)" className={inputCls} />
             </Field>
 
-            {/* Price */}
-            <Field label="Price">
+            {/* Price â€” required */}
+            <Field label="Price" required>
               <div className="flex items-end gap-3">
-                <select
-                  value={currency}
-                  onChange={e => setCurrency(e.target.value)}
-                  className="border-b border-body/20 bg-transparent py-2 text-sm font-semibold text-primary outline-none focus:border-primary"
-                >
-                  {CURRENCIES.map(c => (
-                    <option key={c.code} value={c.symbol}>{c.symbol} {c.label}</option>
-                  ))}
+                <select value={currency} onChange={e => setCurrency(e.target.value)}
+                  className="border-b border-body/20 bg-transparent py-2 text-sm font-semibold text-primary outline-none focus:border-primary">
+                  {CURRENCIES.map(c => <option key={c.code} value={c.symbol}>{c.symbol} {c.label}</option>)}
                 </select>
-                <input
-                  type="number" inputMode="decimal" min="0" step="any" required
+                <input type="number" inputMode="decimal" min="0" step="any" required
                   value={amount} onChange={e => setAmount(e.target.value)}
-                  placeholder="0.00"
-                  className={`${inputCls} flex-1`}
-                />
+                  placeholder="0.00" className={`${inputCls} flex-1`} />
               </div>
             </Field>
 
-            {/* Description */}
-            <Field label="Description (optional)">
-              <textarea
-                rows={2} value={description}
-                onChange={e => setDescription(e.target.value)}
-                placeholder="Size, quantity, location…"
-                className={`${inputCls} resize-none`}
-              />
+            {/* Quantity â€” required */}
+            <Field label="Quantity available" required>
+              <input type="text" required value={quantity} onChange={e => setQuantity(e.target.value)}
+                placeholder="e.g. 50 kg, 200 pieces, 10 bags" className={inputCls} />
             </Field>
 
-            {/* WhatsApp */}
-            <Field label="WhatsApp number">
-              <input
-                type="tel" required value={phone}
-                onChange={e => setPhone(e.target.value)}
-                placeholder="e.g. 0244123456"
-                className={inputCls}
-              />
+            {/* Location â€” required, with autocomplete */}
+            <Field label="Your location (country)" required>
+              <LocationInput value={location} onChange={setLocation} />
+            </Field>
+
+            {/* Description â€” optional */}
+            <Field label="Description (optional)">
+              <textarea rows={2} value={description} onChange={e => setDescription(e.target.value)}
+                placeholder="Extra details about your productâ€¦"
+                className={`${inputCls} resize-none`} />
+            </Field>
+
+            {/* WhatsApp â€” required */}
+            <Field label="WhatsApp number" required>
+              <input type="tel" required value={phone} onChange={e => setPhone(e.target.value)}
+                placeholder="e.g. 0244123456" className={inputCls} />
               <p className="text-[10px] text-muted-foreground mt-1">Buyers will message you here.</p>
             </Field>
 
-            {/* Call number (optional) */}
+            {/* Call number â€” optional */}
             <Field label="Phone call number (optional)">
-              <input
-                type="tel" value={callPhone}
-                onChange={e => setCallPhone(e.target.value)}
-                placeholder="+233 XX XXX XXXX"
-                className={inputCls}
-              />
+              <input type="tel" value={callPhone} onChange={e => setCallPhone(e.target.value)}
+                placeholder="+233 XX XXX XXXX" className={inputCls} />
             </Field>
 
-            {/* China supplier */}
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={chinaSupplier}
-                onChange={e => setChinaSupplier(e.target.checked)}
-                className="size-4 accent-primary"
-              />
-              <span className="text-sm text-primary">China supplier / imported stock 🇨🇳</span>
-            </label>
-
-            <button
-              type="submit" disabled={saving}
-              className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground active:opacity-80 disabled:opacity-40"
-            >
-              {saving ? "Saving…" : editingId ? "Save changes" : "Post listing"}
+            <button type="submit" disabled={saving}
+              className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground active:opacity-80 disabled:opacity-40">
+              {saving ? "Savingâ€¦" : editingId ? "Save changes" : "Post listing"}
             </button>
           </form>
 
@@ -335,9 +358,8 @@ function SellPage() {
             <h2 className="text-sm font-semibold text-muted-foreground mb-3">
               My listings {listings.length > 0 && `(${listings.length})`}
             </h2>
-
             {loadingList ? (
-              <p className="text-xs text-muted-foreground">Loading…</p>
+              <p className="text-xs text-muted-foreground">Loadingâ€¦</p>
             ) : listings.length === 0 ? (
               <p className="text-xs text-muted-foreground">Nothing posted yet.</p>
             ) : (
@@ -354,23 +376,19 @@ function SellPage() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-primary">{item.name}</p>
                         <p className="text-xs text-muted-foreground">{symbol}{amt}</p>
-                        {item.chinaSupplier && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-600 border border-red-100">🇨🇳 Imported</span>
+                        {item.location && (
+                          <p className="text-[10px] text-muted-foreground/70 flex items-center gap-0.5 mt-0.5">
+                            <MapPin className="size-2.5" />{item.location}
+                          </p>
                         )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button" onClick={() => startEdit(item)}
-                          className="grid size-7 place-items-center rounded-full bg-muted/30 text-muted-foreground hover:bg-muted/50"
-                          aria-label="Edit"
-                        >
+                        <button type="button" onClick={() => startEdit(item)}
+                          className="grid size-7 place-items-center rounded-full bg-muted/30 text-muted-foreground hover:bg-muted/50" aria-label="Edit">
                           <Pencil className="size-3.5" />
                         </button>
-                        <button
-                          type="button" onClick={() => void handleDelete(item.id)}
-                          className="grid size-7 place-items-center rounded-full bg-urgent/10 text-urgent hover:bg-urgent/20"
-                          aria-label="Delete"
-                        >
+                        <button type="button" onClick={() => void handleDelete(item.id)}
+                          className="grid size-7 place-items-center rounded-full bg-urgent/10 text-urgent hover:bg-urgent/20" aria-label="Delete">
                           <Trash2 className="size-3.5" />
                         </button>
                       </div>
@@ -382,18 +400,13 @@ function SellPage() {
           </section>
         </main>
 
-        <nav
-          aria-label="Main navigation"
-          className="fixed bottom-0 left-1/2 z-50 grid w-full max-w-[420px] -translate-x-1/2 grid-cols-5 rounded-t-3xl bg-primary px-2 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]"
-        >
+        <nav aria-label="Main navigation"
+          className="fixed bottom-0 left-1/2 z-50 grid w-full max-w-[420px] -translate-x-1/2 grid-cols-5 rounded-t-3xl bg-primary px-2 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
           {nav.map(({ label, Icon, to }) => {
             const active = label === "Sell";
             return (
-              <Link
-                key={label} to={to}
-                aria-current={active ? "page" : undefined}
-                className={`flex min-h-10 flex-col items-center justify-center gap-1 text-[10px] ${active ? "text-primary-foreground" : "text-primary-foreground/55"}`}
-              >
+              <Link key={label} to={to} aria-current={active ? "page" : undefined}
+                className={`flex min-h-10 flex-col items-center justify-center gap-1 text-[10px] ${active ? "text-primary-foreground" : "text-primary-foreground/55"}`}>
                 <Icon className="size-5" />
                 {label}
               </Link>

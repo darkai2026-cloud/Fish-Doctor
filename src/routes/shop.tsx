@@ -59,11 +59,6 @@ function ProductCard({ item }: { item: ProductItem }) {
           {symbol && <span className="text-[10px] font-medium text-white/70">{symbol}</span>}
           <span className="text-sm font-bold text-white">{amount}</span>
         </div>
-        {item.chinaSupplier && (
-          <div className="absolute top-2 right-2">
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 shadow-sm">🇨🇳 Imported</span>
-          </div>
-        )}
       </div>
 
       {/* Body */}
@@ -72,6 +67,17 @@ function ProductCard({ item }: { item: ProductItem }) {
         {item.category && (
           <span className="inline-block mt-0.5 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-500">{item.category}</span>
         )}
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+          {item.quantity && (
+            <p className="text-[11px] text-gray-600 font-medium">Qty: {item.quantity}</p>
+          )}
+          {item.location && (
+            <p className="text-[11px] text-gray-500 flex items-center gap-0.5">
+              <svg className="size-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+              {item.location}
+            </p>
+          )}
+        </div>
         {item.description && (
           <p className="mt-0.5 text-xs text-gray-500 line-clamp-1">{item.description}</p>
         )}

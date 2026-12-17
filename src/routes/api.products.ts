@@ -12,17 +12,17 @@ export interface ProductItem {
   description: string;
   phone: string;
   callPhone?: string;
-  chinaSupplier?: boolean;
+  location?: string;
+  quantity?: string;
   images: string[];
   createdAt: string;
 }
 
-function parseMeta(images: string[]): { images: string[]; category?: string; callPhone?: string; chinaSupplier?: boolean } {
-  // Last element may be a metadata marker: "__meta:{...}"
+function parseMeta(images: string[]): { images: string[]; category?: string; callPhone?: string; location?: string; quantity?: string } {
   if (images.length > 0 && images[images.length - 1]?.startsWith("__meta:")) {
     try {
       const meta = JSON.parse(images[images.length - 1]!.slice(7)) as {
-        category?: string; callPhone?: string; chinaSupplier?: boolean;
+        category?: string; callPhone?: string; location?: string; quantity?: string;
       };
       return { images: images.slice(0, -1), ...meta };
     } catch {}
@@ -30,11 +30,12 @@ function parseMeta(images: string[]): { images: string[]; category?: string; cal
   return { images };
 }
 
-function buildImages(images: string[], category?: string, callPhone?: string, chinaSupplier?: boolean): string[] {
-  const meta: { category?: string; callPhone?: string; chinaSupplier?: boolean } = {};
+function buildImages(images: string[], category?: string, callPhone?: string, location?: string, quantity?: string): string[] {
+  const meta: { category?: string; callPhone?: string; location?: string; quantity?: string } = {};
   if (category) meta.category = category;
   if (callPhone) meta.callPhone = callPhone;
-  if (chinaSupplier) meta.chinaSupplier = chinaSupplier;
+  if (location) meta.location = location;
+  if (quantity) meta.quantity = quantity;
   if (Object.keys(meta).length === 0) return images;
   return [...images, `__meta:${JSON.stringify(meta)}`];
 }
@@ -50,7 +51,7 @@ function mapRow(r: {
   images: string[];
   created_at: Date;
 }): ProductItem {
-  const { images, category, callPhone, chinaSupplier } = parseMeta(Array.isArray(r.images) ? r.images : []);
+  const { images, category, callPhone, location, quantity } = parseMeta(Array.isArray(r.images) ? r.images : []);
   return {
     id: r.id,
     sellerId: r.seller_id,
@@ -61,7 +62,8 @@ function mapRow(r: {
     description: r.description,
     phone: r.phone ?? "",
     callPhone,
-    chinaSupplier,
+    location,
+    quantity,
     images,
     createdAt: r.created_at.toISOString(),
   };
@@ -121,7 +123,8 @@ export const Route = createFileRoute("/api/products")({
           description?: string;
           phone?: string;
           callPhone?: string;
-          chinaSupplier?: boolean;
+          location?: string;
+          quantity?: string;
           images?: string[];
         };
         try {
@@ -135,16 +138,17 @@ export const Route = createFileRoute("/api/products")({
         const description = body.description?.trim() ?? "";
         const phone = body.phone?.trim() ?? "";
         const callPhone = body.callPhone?.trim() || undefined;
-        const chinaSupplier = body.chinaSupplier ?? false;
         const category = body.category?.trim() || undefined;
+        const location = body.location?.trim() || undefined;
+        const quantity = body.quantity?.trim() || undefined;
         const rawImages = Array.isArray(body.images) ? body.images.slice(0, 1) : [];
-        const images = buildImages(rawImages, category, callPhone, chinaSupplier);
+        const images = buildImages(rawImages, category, callPhone, location, quantity);
         const sellerId = body.sellerId?.trim();
         const sellerName = body.sellerName?.trim() || "Fish Keeper";
 
-        if (!sellerId || !name || !price || images.length === 0) {
+        if (!sellerId || !name || !price || rawImages.length === 0) {
           return Response.json(
-            { error: "Product name, price, and at least 1 image are required." },
+            { error: "Product name, price, photo and at least 1 image are required." },
             { status: 400 }
           );
         }
@@ -165,17 +169,8 @@ export const Route = createFileRoute("/api/products")({
             [id, sellerId, sellerName, name, price, description, phone, JSON.stringify(images)]
           );
           const item: ProductItem = {
-            id,
-            sellerId,
-            sellerName,
-            category,
-            name,
-            price,
-            description,
-            phone,
-            callPhone,
-            chinaSupplier: chinaSupplier || undefined,
-            images: rawImages,
+            id, sellerId, sellerName, category, name, price, description,
+            phone, callPhone, location, quantity, images: rawImages,
             createdAt: new Date().toISOString(),
           };
           return Response.json({ ok: true, product: item });
@@ -195,7 +190,8 @@ export const Route = createFileRoute("/api/products")({
           description?: string;
           phone?: string;
           callPhone?: string;
-          chinaSupplier?: boolean;
+          location?: string;
+          quantity?: string;
           images?: string[];
         };
         try {
@@ -211,12 +207,13 @@ export const Route = createFileRoute("/api/products")({
         const description = body.description?.trim() ?? "";
         const phone = body.phone?.trim() ?? "";
         const callPhone = body.callPhone?.trim() || undefined;
-        const chinaSupplier = body.chinaSupplier ?? false;
         const category = body.category?.trim() || undefined;
+        const location = body.location?.trim() || undefined;
+        const quantity = body.quantity?.trim() || undefined;
         const rawImages = Array.isArray(body.images) ? body.images.slice(0, 1) : [];
-        const images = buildImages(rawImages, category, callPhone, chinaSupplier);
+        const images = buildImages(rawImages, category, callPhone, location, quantity);
 
-        if (!id || !sellerId || !name || !price || images.length === 0) {
+        if (!id || !sellerId || !name || !price || rawImages.length === 0) {
           return Response.json({ error: "Missing required fields." }, { status: 400 });
         }
 
