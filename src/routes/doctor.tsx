@@ -6,6 +6,8 @@ import { compressImage, extractVideoFrames } from "@/lib/media-utils";
 import { loadAuthUser, loadFarmProfile } from "@/lib/farm-profile";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import type { DiagnosisItem } from "@/routes/api.diagnoses";
+import { isAtLimit, incrementFeatureUsage } from "@/lib/usage-limits";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 // ── Markdown renderer ────────────────────────────────────────────────────────
 function renderMd(text: string) {
@@ -98,6 +100,7 @@ function DoctorPage() {
   const [notes, setNotes] = useState("");
   const [diagnosing, setDiagnosing] = useState(false);
   const [result, setResult] = useState("");
+  const [showUpgrade, setShowUpgrade] = useState(false);
 
   const [history, setHistory] = useState<DiagnosisItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -153,6 +156,12 @@ function DoctorPage() {
   async function runDiagnosis(e: React.FormEvent) {
     e.preventDefault();
     if ((!media && !notes.trim()) || diagnosing || extracting) return;
+
+    // Free-plan limit check
+    if (isAtLimit("diagnose")) {
+      setShowUpgrade(true);
+      return;
+    }
 
     setDiagnosing(true);
     setResult("");
@@ -221,6 +230,8 @@ function DoctorPage() {
             })
             .catch(() => {});
         }
+        // Increment usage after successful diagnosis
+        incrementFeatureUsage("diagnose");
       }
     } catch {
       toast.error("Could not complete diagnosis. Please try again.");
@@ -429,6 +440,7 @@ function DoctorPage() {
           </section>
         )}
       </div>
+      <UpgradePrompt open={showUpgrade} onClose={() => setShowUpgrade(false)} type="diagnose" />
     </div>
   );
 }

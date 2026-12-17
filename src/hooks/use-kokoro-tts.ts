@@ -4,6 +4,7 @@
  * Cache is backed by IndexedDB so replays survive app restarts — no API call ever repeats.
  */
 import { useCallback, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { getCachedAudio, setCachedAudio } from "@/lib/tts-cache";
 
 type TtsState = "idle" | "loading" | "playing";
@@ -44,19 +45,28 @@ export function useKokoroTts() {
       audio.onended = () => {
         URL.revokeObjectURL(url);
         urlRef.current = null;
-        setState("idle");
-        setActiveId(null);
         audioRef.current = null;
+        flushSync(() => {
+          setState("idle");
+          setActiveId(null);
+        });
       };
       audio.onerror = () => {
         URL.revokeObjectURL(url);
         urlRef.current = null;
-        setState("idle");
-        setActiveId(null);
         audioRef.current = null;
+        flushSync(() => {
+          setState("idle");
+          setActiveId(null);
+        });
       };
       setState("playing");
-      audio.play().catch(() => { setState("idle"); setActiveId(null); });
+      audio.play().catch(() => {
+        flushSync(() => {
+          setState("idle");
+          setActiveId(null);
+        });
+      });
     };
 
     // Check persistent IndexedDB cache first — free replay even after app restart

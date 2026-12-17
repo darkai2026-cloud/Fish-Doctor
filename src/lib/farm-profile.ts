@@ -68,3 +68,32 @@ export function clearSession() {
     localStorage.removeItem(FARM_STORAGE_KEY);
   } catch {}
 }
+
+const AFRICA_KEYWORDS = [
+  "ghana", "nigeria", "kenya", "tanzania", "uganda", "rwanda",
+  "ethiopia", "senegal", "cameroon", "ivory coast", "côte d'ivoire",
+  "cote d'ivoire", "togo", "benin", "zambia", "zimbabwe", "malawi",
+  "mozambique", "madagascar", "africa",
+];
+
+const USER_REGION_KEY = "fd-user-region";
+
+export function saveUserRegion(locationLabel: string): void {
+  try {
+    const lower = locationLabel.toLowerCase();
+    const region: "africa" | "outside" = AFRICA_KEYWORDS.some(k => lower.includes(k))
+      ? "africa"
+      : "outside";
+    localStorage.setItem(USER_REGION_KEY, region);
+  } catch {}
+}
+
+export function getUserRegion(): "africa" | "outside" | null {
+  try {
+    const val = localStorage.getItem(USER_REGION_KEY);
+    if (val === "africa" || val === "outside") return val;
+    return null;
+  } catch {
+    return null;
+  }
+}

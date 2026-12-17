@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Calculator, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { isAtLimit, incrementFeatureUsage } from "@/lib/usage-limits";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 export const Route = createFileRoute("/feeding-calculator")({
   head: () => ({
@@ -73,6 +75,9 @@ function FeedingCalculatorPage() {
   // Accordion
   const [accordionOpen, setAccordionOpen] = useState(false);
 
+  // Upgrade prompt
+  const [showUpgrade, setShowUpgrade] = useState(false);
+
   if (pageLoading) return <PageSkeleton variant="feeding-calculator" />;
 
   function validate(): string {
@@ -93,6 +98,12 @@ function FeedingCalculatorPage() {
     if (err) { setError(err); return; }
     setError("");
 
+    // Free-plan limit check
+    if (isAtLimit("calc")) {
+      setShowUpgrade(true);
+      return;
+    }
+
     const c = Number(fishCount);
     const w = Number(weightG);
     const r = Number(ratePercent);
@@ -111,6 +122,9 @@ function FeedingCalculatorPage() {
       monthlyKg: Math.round(monthlyKg * 1000) / 1000,
       perSessionKg: Math.round(perSessionKg * 1000) / 1000,
     });
+
+    // Increment usage after successful calculation
+    incrementFeatureUsage("calc");
   }
 
   function handleReset() {
@@ -373,6 +387,7 @@ function FeedingCalculatorPage() {
           </section>
         )}
       </div>
+      <UpgradePrompt open={showUpgrade} onClose={() => setShowUpgrade(false)} type="calc" />
     </div>
   );
 }

@@ -1,18 +1,32 @@
 /**
  * useNotifications
  * - Schedules weather / chat follow-up / daily check-in notifications
- * - Maintains an in-app inbox stored in localStorage
+ * - Maintains an in-app inbox stored in localStorage, keyed per user
  * - SW still fires real OS push notifications when app is closed
  */
 
-const STORAGE_KEYS = {
-  lastWeatherNotif: "fd-notif-weather",
-  lastChatNotif:    "fd-notif-chat",
-  lastDailyNotif:   "fd-notif-daily",
-  lastChatActive:   "fd-chat-active",
-  inbox:            "fd-notif-inbox",
-  inboxRead:        "fd-notif-inbox-read",
-};
+function getUserId(): string {
+  try {
+    const raw = localStorage.getItem("fish-doctor-user");
+    if (!raw) return "guest";
+    const parsed = JSON.parse(raw) as { id?: string };
+    return parsed?.id ?? "guest";
+  } catch {
+    return "guest";
+  }
+}
+
+function getStorageKeys() {
+  const uid = getUserId();
+  return {
+    lastWeatherNotif: `fd-notif-weather:${uid}`,
+    lastChatNotif:    `fd-notif-chat:${uid}`,
+    lastDailyNotif:   `fd-notif-daily:${uid}`,
+    lastChatActive:   `fd-chat-active:${uid}`,
+    inbox:            `fd-notif-inbox:${uid}`,
+    inboxRead:        `fd-notif-inbox-read:${uid}`,
+  };
+}
 
 export interface InboxItem {
   id: string;
@@ -31,13 +45,13 @@ function setStored(key: string): void {
 
 export function loadInbox(): InboxItem[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.inbox);
+    const raw = localStorage.getItem(getStorageKeys().inbox);
     return raw ? (JSON.parse(raw) as InboxItem[]) : [];
   } catch { return []; }
 }
 
 export function saveInbox(items: InboxItem[]) {
-  try { localStorage.setItem(STORAGE_KEYS.inbox, JSON.stringify(items.slice(0, 50))); } catch {}
+  try { localStorage.setItem(getStorageKeys().inbox, JSON.stringify(items.slice(0, 50))); } catch {}
 }
 
 export function pushInboxItem(item: Omit<InboxItem, "id" | "ts">) {
@@ -48,12 +62,12 @@ export function pushInboxItem(item: Omit<InboxItem, "id" | "ts">) {
 }
 
 export function markInboxRead() {
-  try { localStorage.setItem(STORAGE_KEYS.inboxRead, String(Date.now())); } catch {}
+  try { localStorage.setItem(getStorageKeys().inboxRead, String(Date.now())); } catch {}
 }
 
 export function getUnreadCount(): number {
   try {
-    const readAt = Number(localStorage.getItem(STORAGE_KEYS.inboxRead) ?? "0");
+    const readAt = Number(localStorage.getItem(getStorageKeys().inboxRead) ?? "0");
     return loadInbox().filter(i => i.ts > readAt).length;
   } catch { return 0; }
 }
@@ -102,7 +116,7 @@ function sendLocal(title: string, body: string, tag: string, url = "/") {
 }
 
 export function markChatActive() {
-  try { localStorage.setItem(STORAGE_KEYS.lastChatActive, String(Date.now())); } catch {}
+  try { localStorage.setItem(getStorageKeys().lastChatActive, String(Date.now())); } catch {}
 }
 
 export async function requestNotificationPermission(): Promise<boolean> {
@@ -141,10 +155,11 @@ export interface WeatherInfo {
 
 export function scheduleNotifications(weather: WeatherInfo) {
   const now = Date.now();
+  const keys = getStorageKeys();
 
   // Always add to inbox regardless of OS permission
   // 1. Weather alert — max once per 3 hours
-  const lastWeather = getStored(STORAGE_KEYS.lastWeatherNotif);
+  const lastWeather = getStored(keys.lastWeatherNotif);
   const weatherCooldown = 3 * 60 * 60 * 1000;
   if (now - lastWeather > weatherCooldown) {
     if (weather.rainHours !== null && weather.rainHours <= 2) {
@@ -152,16 +167,16 @@ export function scheduleNotifications(weather: WeatherInfo) {
         ? "It's raining now — check your pond drainage! 🌧️"
         : `Rain in ${weather.rainHours} hour${weather.rainHours === 1 ? "" : "s"} — prep your drainage now 🌧️`;
       sendLocal("Rain Alert", msg, "rain-alert", "/");
-      setStored(STORAGE_KEYS.lastWeatherNotif);
+      setStored(keys.lastWeatherNotif);
     } else if (weather.tempC !== null && weather.tempC >= 33) {
       sendLocal("Hot day alert", `It's ${Math.round(weather.tempC)}°C — check your pond oxygen levels 🌡️`, "heat-alert", "/");
-      setStored(STORAGE_KEYS.lastWeatherNotif);
+      setStored(keys.lastWeatherNotif);
     }
   }
 
   // 2. Chat follow-up
-  const lastChat = getStored(STORAGE_KEYS.lastChatActive);
-  const lastChatNotif = getStored(STORAGE_KEYS.lastChatNotif);
+  const lastChat = getStored(keys.lastChatActive);
+  const lastChatNotif = getStored(keys.lastChatNotif);
   const twoHours = 2 * 60 * 60 * 1000;
   const oneDay   = 24 * 60 * 60 * 1000;
   if (lastChat > 0 && now - lastChat > twoHours && now - lastChat < oneDay && now - lastChatNotif > oneDay) {
@@ -171,11 +186,11 @@ export function scheduleNotifications(weather: WeatherInfo) {
       "Did those steps work out? Let us know if you need more help 👋",
     ];
     sendLocal("Fish Doctor", msgs[Math.floor(Math.random() * msgs.length)]!, "chat-followup", "/chat");
-    setStored(STORAGE_KEYS.lastChatNotif);
+    setStored(keys.lastChatNotif);
   }
 
   // 3. Daily check-in — once per day, 7am–9am
-  const lastDaily = getStored(STORAGE_KEYS.lastDailyNotif);
+  const lastDaily = getStored(keys.lastDailyNotif);
   const hour = new Date().getHours();
   if (now - lastDaily > oneDay && hour >= 7 && hour < 9) {
     const msgs = [
@@ -184,6 +199,6 @@ export function scheduleNotifications(weather: WeatherInfo) {
       "Start your day right — a quick pond check goes a long way 🐟",
     ];
     sendLocal("Good Morning", msgs[Math.floor(Math.random() * msgs.length)]!, "daily-checkin", "/");
-    setStored(STORAGE_KEYS.lastDailyNotif);
+    setStored(keys.lastDailyNotif);
   }
 }

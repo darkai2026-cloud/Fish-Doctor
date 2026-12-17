@@ -33,6 +33,8 @@ import { Route as ApiMarketRouteImport } from './routes/api.market'
 import { Route as ApiProductsRouteImport } from './routes/api.products'
 import { Route as ApiProfileRouteImport } from './routes/api.profile'
 import { Route as ApiSignupRouteImport } from './routes/api.signup'
+import { Route as ApiTranslateRouteImport } from './routes/api.translate'
+import { Route as ApiTtsRouteImport } from './routes/api.tts'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api.auth.google'
 import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api.auth.google.callback'
 
@@ -156,6 +158,16 @@ const ApiSignupRoute = ApiSignupRouteImport.update({
   path: '/api/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTranslateRoute = ApiTranslateRouteImport.update({
+  id: '/api/translate',
+  path: '/api/translate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTtsRoute = ApiTtsRouteImport.update({
+  id: '/api/tts',
+  path: '/api/tts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthGoogleRoute = ApiAuthGoogleRouteImport.update({
   id: '/api/auth/google',
   path: '/api/auth/google',
@@ -192,6 +204,8 @@ export interface FileRoutesByFullPath {
   '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
   '/api/signup': typeof ApiSignupRoute
+  '/api/translate': typeof ApiTranslateRoute
+  '/api/tts': typeof ApiTtsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
 }
@@ -220,6 +234,8 @@ export interface FileRoutesByTo {
   '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
   '/api/signup': typeof ApiSignupRoute
+  '/api/translate': typeof ApiTranslateRoute
+  '/api/tts': typeof ApiTtsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
 }
@@ -249,6 +265,8 @@ export interface FileRoutesById {
   '/api/products': typeof ApiProductsRoute
   '/api/profile': typeof ApiProfileRoute
   '/api/signup': typeof ApiSignupRoute
+  '/api/translate': typeof ApiTranslateRoute
+  '/api/tts': typeof ApiTtsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
 }
@@ -279,6 +297,8 @@ export interface FileRouteTypes {
     | '/api/products'
     | '/api/profile'
     | '/api/signup'
+    | '/api/translate'
+    | '/api/tts'
     | '/api/auth/google'
     | '/api/auth/google/callback'
   fileRoutesByTo: FileRoutesByTo
@@ -307,6 +327,8 @@ export interface FileRouteTypes {
     | '/api/products'
     | '/api/profile'
     | '/api/signup'
+    | '/api/translate'
+    | '/api/tts'
     | '/api/auth/google'
     | '/api/auth/google/callback'
   id:
@@ -335,6 +357,8 @@ export interface FileRouteTypes {
     | '/api/products'
     | '/api/profile'
     | '/api/signup'
+    | '/api/translate'
+    | '/api/tts'
     | '/api/auth/google'
     | '/api/auth/google/callback'
   fileRoutesById: FileRoutesById
@@ -364,6 +388,8 @@ export interface RootRouteChildren {
   ApiProductsRoute: typeof ApiProductsRoute
   ApiProfileRoute: typeof ApiProfileRoute
   ApiSignupRoute: typeof ApiSignupRoute
+  ApiTranslateRoute: typeof ApiTranslateRoute
+  ApiTtsRoute: typeof ApiTtsRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRouteWithChildren
 }
 
@@ -537,6 +563,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/translate': {
+      id: '/api/translate'
+      path: '/api/translate'
+      fullPath: '/api/translate'
+      preLoaderRoute: typeof ApiTranslateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tts': {
+      id: '/api/tts'
+      path: '/api/tts'
+      fullPath: '/api/tts'
+      preLoaderRoute: typeof ApiTtsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/google': {
       id: '/api/auth/google'
       path: '/api/auth/google'
@@ -591,6 +631,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiProductsRoute: ApiProductsRoute,
   ApiProfileRoute: ApiProfileRoute,
   ApiSignupRoute: ApiSignupRoute,
+  ApiTranslateRoute: ApiTranslateRoute,
+  ApiTtsRoute: ApiTtsRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRouteWithChildren,
 }
 export const routeTree = rootRouteImport

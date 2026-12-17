@@ -7,6 +7,7 @@ import {
   loadAuthUser,
   loadFarmProfile,
   saveFarmProfile,
+  saveUserRegion,
   type FarmProfile,
   type FishStockEntry,
 } from "@/lib/farm-profile";
@@ -123,6 +124,7 @@ function OnboardingPage() {
     );
   }
 
+  // Steps: 0=farmName, 1=fishStock, 2=pondPhoto, 3=pondCount, 4=location (required, last)
   function handleNext() {
     if (step === 0 && !farmName.trim()) {
       toast.error("Please enter your pond or farm name.");
@@ -132,11 +134,17 @@ function OnboardingPage() {
       toast.error("Please enter at least one fish name or species.");
       return;
     }
-    if (step < TOTAL_STEPS - 1) {
-      setStep(s => s + 1);
-    } else {
+    if (step === TOTAL_STEPS - 1) {
+      // Last step: location is required
+      const locationValue = manualLocation.trim() || coords?.label;
+      if (!locationValue) {
+        toast.error("Please select or enter your location to continue.");
+        return;
+      }
       void finish();
+      return;
     }
+    setStep(s => s + 1);
   }
 
   async function finish() {
@@ -152,6 +160,8 @@ function OnboardingPage() {
       .map(f => (f.count ? `${f.species} (${f.count})` : f.species))
       .join(", ");
 
+    const locationLabel = manualLocation.trim() || coords?.label;
+
     const profile: FarmProfile = {
       farmName: farmName.trim(),
       pondImage,
@@ -162,11 +172,17 @@ function OnboardingPage() {
       restockedAt: restockedAt || undefined,
       latitude: coords?.latitude,
       longitude: coords?.longitude,
-      locationLabel: manualLocation.trim() || coords?.label,
+      locationLabel,
       onboarded: true,
     };
 
     saveFarmProfile(profile);
+
+    // Store region based on location label
+    if (locationLabel) {
+      saveUserRegion(locationLabel);
+    }
+
     if (user) {
       try {
         await fetch("/api/profile", {
@@ -180,12 +196,16 @@ function OnboardingPage() {
     void navigate({ to: "/", replace: true });
   }
 
+  // Location step is last (step 4) and required
+  const locationValue = manualLocation.trim() || coords?.label;
   const canProceed =
     step === 0
       ? farmName.trim().length > 0
       : step === 1
         ? fishStock.some(f => f.species.trim().length > 0)
-        : true;
+        : step === TOTAL_STEPS - 1
+          ? !!locationValue
+          : true;
 
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">
@@ -223,10 +243,11 @@ function OnboardingPage() {
 
         {/* Step content */}
         <div className="my-auto py-10">
+          {/* Step 0: Farm name */}
           {step === 0 && (
             <div>
               <h1 className="font-display text-2xl font-bold text-primary">
-                What’s your pond or farm name?
+                What's your pond or farm name?
               </h1>
               <input
                 type="text"
@@ -239,6 +260,7 @@ function OnboardingPage() {
             </div>
           )}
 
+          {/* Step 1: Fish stock */}
           {step === 1 && (
             <div>
               <h1 className="font-display text-2xl font-bold text-primary">
@@ -288,34 +310,8 @@ function OnboardingPage() {
             </div>
           )}
 
+          {/* Step 2: Pond photo */}
           {step === 2 && (
-            <div>
-              <h1 className="font-display text-2xl font-bold text-primary">
-                Share your location
-              </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Helps Fish Doctor give weather-aware and local pond advice.
-              </p>
-              <button
-                type="button"
-                onClick={requestLocation}
-                disabled={locBusy}
-                className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-2xl border border-body/20 bg-card py-4 text-sm font-semibold text-primary shadow-soft transition-colors hover:bg-card/80 disabled:opacity-50"
-              >
-                {coords ? <Check className="size-5 text-mind" /> : <MapPin className="size-5 text-mind" />}
-                {locBusy ? "Getting location…" : coords ? `Saved: ${coords.label}` : "Allow location access"}
-              </button>
-              <input
-                type="text"
-                value={manualLocation}
-                onChange={e => setManualLocation(e.target.value)}
-                placeholder="Or type your city / town (optional)"
-                className="mt-4 w-full border-b-2 border-body/20 bg-transparent pb-2.5 text-sm text-primary outline-none placeholder:text-muted-foreground/50 focus:border-primary"
-              />
-            </div>
-          )}
-
-          {step === 3 && (
             <div>
               <h1 className="font-display text-2xl font-bold text-primary">
                 Add a photo of your pond
@@ -348,7 +344,8 @@ function OnboardingPage() {
             </div>
           )}
 
-          {step === 4 && (
+          {/* Step 3: Pond count + restock */}
+          {step === 3 && (
             <div className="space-y-6">
               <h1 className="font-display text-2xl font-bold text-primary">
                 How many ponds?
@@ -374,6 +371,37 @@ function OnboardingPage() {
                   className="mt-2 w-full border-b-2 border-body/20 bg-transparent pb-2.5 text-base text-primary outline-none focus:border-primary"
                 />
               </div>
+            </div>
+          )}
+
+          {/* Step 4: Location (required, last step) */}
+          {step === 4 && (
+            <div>
+              <h1 className="font-display text-2xl font-bold text-primary">
+                Where is your farm?
+              </h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Required — helps Fish Doctor give weather-aware and local pond advice.
+              </p>
+              <button
+                type="button"
+                onClick={requestLocation}
+                disabled={locBusy}
+                className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-2xl border border-body/20 bg-card py-4 text-sm font-semibold text-primary shadow-soft transition-colors hover:bg-card/80 disabled:opacity-50"
+              >
+                {coords ? <Check className="size-5 text-mind" /> : <MapPin className="size-5 text-mind" />}
+                {locBusy ? "Getting location…" : coords ? `Saved: ${coords.label}` : "Allow location access"}
+              </button>
+              <input
+                type="text"
+                value={manualLocation}
+                onChange={e => setManualLocation(e.target.value)}
+                placeholder="Or type your city / country"
+                className="mt-4 w-full border-b-2 border-body/20 bg-transparent pb-2.5 text-sm text-primary outline-none placeholder:text-muted-foreground/50 focus:border-primary"
+              />
+              {!locationValue && (
+                <p className="mt-2 text-xs text-urgent">Location is required to continue.</p>
+              )}
             </div>
           )}
         </div>

@@ -12,6 +12,8 @@ import { loadFarmProfile } from "@/lib/farm-profile";
 import { markChatActive } from "@/hooks/use-notifications";
 import { getLang, maybeTranslate } from "@/lib/language";
 import { getCachedAudio, setCachedAudio } from "@/lib/tts-cache";
+import { isAtLimit, incrementFeatureUsage } from "@/lib/usage-limits";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -188,6 +190,7 @@ function ChatPage() {
   const [pendingMedia, setPendingMedia] = useState<PendingMedia | null>(null);
   const [extractingMedia, setExtractingMedia] = useState(false);
   const [apiError, setApiError]     = useState<string | null>(null);
+  const [showUpgrade, setShowUpgrade] = useState(false);
 
   const bottomRef  = useRef<HTMLDivElement>(null);
   const listRef    = useRef<HTMLDivElement>(null);
@@ -279,6 +282,12 @@ function ChatPage() {
   async function sendMessage(text: string) {
     const trimmed = text.trim();
     if ((!trimmed && !pendingMedia) || streaming || extractingMedia) return;
+
+    // Free-plan limit check
+    if (isAtLimit("chat")) {
+      setShowUpgrade(true);
+      return;
+    }
 
     setApiError(null);
     markChatActive();
@@ -381,6 +390,8 @@ function ChatPage() {
         title: titleFromMessages(currentMessages),
         messages: [...currentMessages, { ...aiMsg, text: finalReply }],
       });
+      // Increment usage after successful send
+      incrementFeatureUsage("chat");
     } catch (err) {
       console.error("Chat error:", err);
       const msg = err instanceof Error ? err.message : "Could not reach Fish Doctor. Please try again.";
@@ -644,6 +655,7 @@ function ChatPage() {
         </div>
 
       </div>
+      <UpgradePrompt open={showUpgrade} onClose={() => setShowUpgrade(false)} type="chat" />
     </div>
   );
 }
