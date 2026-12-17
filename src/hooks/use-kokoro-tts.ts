@@ -1,25 +1,28 @@
 /**
  * useTts
- * Calls /api/tts — Fish Audio S3 Pro for English, Khaya TTS for Twi.
- * Cache keyed by `id::lang` so replays never hit the API again.
+ * Calls /api/tts — Fish Audio S3 Pro for English, Abena AI for Twi.
+ * Cache is backed by IndexedDB so replays survive app restarts — no API call ever repeats.
  */
 import { useCallback, useRef, useState } from "react";
+import { getCachedAudio, setCachedAudio } from "@/lib/tts-cache";
 
 type TtsState = "idle" | "loading" | "playing";
-
-// Module-level cache: key = `${id}::${lang}`, value = object URL
-const audioCache = new Map<string, string>();
 
 export function useKokoroTts() {
   const [state, setState] = useState<TtsState>("idle");
   const [activeId, setActiveId] = useState<string | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioRef  = useRef<HTMLAudioElement | null>(null);
+  const urlRef    = useRef<string | null>(null); // current object URL
 
   const stop = useCallback(() => {
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.src = "";
       audioRef.current = null;
+    }
+    if (urlRef.current) {
+      URL.revokeObjectURL(urlRef.current);
+      urlRef.current = null;
     }
     setState("idle");
     setActiveId(null);
@@ -33,18 +36,32 @@ export function useKokoroTts() {
     setState("loading");
     setActiveId(id);
 
-    const playUrl = (url: string) => {
+    const playBlob = (blob: Blob) => {
+      const url = URL.createObjectURL(blob);
+      urlRef.current = url;
       const audio = new Audio(url);
       audioRef.current = audio;
-      audio.onended = () => { setState("idle"); setActiveId(null); audioRef.current = null; };
-      audio.onerror = () => { setState("idle"); setActiveId(null); audioRef.current = null; };
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        urlRef.current = null;
+        setState("idle");
+        setActiveId(null);
+        audioRef.current = null;
+      };
+      audio.onerror = () => {
+        URL.revokeObjectURL(url);
+        urlRef.current = null;
+        setState("idle");
+        setActiveId(null);
+        audioRef.current = null;
+      };
       setState("playing");
       audio.play().catch(() => { setState("idle"); setActiveId(null); });
     };
 
-    // Free replay from cache
-    const cached = audioCache.get(cacheKey);
-    if (cached) { playUrl(cached); return; }
+    // Check persistent IndexedDB cache first — free replay even after app restart
+    const cached = await getCachedAudio(cacheKey);
+    if (cached) { playBlob(cached); return; }
 
     try {
       const res = await fetch("/api/tts", {
@@ -54,9 +71,8 @@ export function useKokoroTts() {
       });
       if (!res.ok) { setState("idle"); setActiveId(null); return; }
       const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      audioCache.set(cacheKey, url);
-      playUrl(url);
+      await setCachedAudio(cacheKey, blob); // persist to IndexedDB
+      playBlob(blob);
     } catch {
       setState("idle");
       setActiveId(null);

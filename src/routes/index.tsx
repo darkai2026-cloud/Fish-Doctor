@@ -8,6 +8,7 @@ import { requestNotificationPermission, scheduleNotifications, loadInbox, markIn
 import { useKokoroTts } from "@/hooks/use-kokoro-tts";
 import { getMarketCache, fetchMarketPrices, isCacheStale } from "@/lib/market-cache";
 import { getLang, setLang, maybeTranslate, type Lang } from "@/lib/language";
+import { prewarmNotifications } from "@/lib/tts-cache";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Fish Doctor" }, { name: "description", content: "Fish Doctor — AI fish care, local weather and feeding reminders." }, { property: "og:title", content: "Fish Doctor" }, { property: "og:description", content: "Fish Doctor — AI fish care and disease detection." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -93,15 +94,21 @@ function Index() {
   useEffect(() => {
     if ("Notification" in window) setNotifGranted(Notification.permission === "granted");
     // Load inbox on mount
-    setInbox(loadInbox());
+    const inbox = loadInbox();
+    setInbox(inbox);
     setUnread(getUnreadCount());
     // Fetch any broadcast notifications sent while user was away
     void fetchAndMergeBroadcasts().then(added => {
       if (added > 0) {
-        setInbox(loadInbox());
+        const updated = loadInbox();
+        setInbox(updated);
         setUnread(getUnreadCount());
+        // Pre-warm audio for any new notifications
+        void prewarmNotifications(updated, getLang());
       }
     });
+    // Pre-warm audio for existing inbox items in background (translate+TTS cached to IndexedDB)
+    void prewarmNotifications(inbox, getLang());
     // Pre-fetch market prices in background so market page opens instantly
     const farmProf = loadFarmProfile();
     const loc = farmProf?.locationLabel || "Ghana";

@@ -11,6 +11,7 @@ import { compressImage, extractVideoFrames } from "@/lib/media-utils";
 import { loadFarmProfile } from "@/lib/farm-profile";
 import { markChatActive } from "@/hooks/use-notifications";
 import { getLang, maybeTranslate } from "@/lib/language";
+import { getCachedAudio, setCachedAudio } from "@/lib/tts-cache";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -48,8 +49,7 @@ interface Conversation {
   createdAt: Date;
 }
 
-// ── TTS audio cache — keyed by `messageId::lang`, stores object URLs so replays are free ──
-const ttsCache = new Map<string, string>();
+// ── TTS audio cache — keyed by `messageId::lang`, backed by IndexedDB via tts-cache.ts ──
 
 // ── storage helpers ────────────────────────────────────────────────────────────
 function getStorageKey(): string {
@@ -808,34 +808,35 @@ function MessageBubble({ message }: { message: ChatMessage }) {
     const cacheKey = `${message.id}::${lang}`;
     setTtsPlaying(true);
 
-    const playUrl = (url: string) => {
+    const playBlob = (blob: Blob) => {
+      const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audioRef.current = audio;
-      audio.onended = () => { setTtsPlaying(false); audioRef.current = null; };
-      audio.onerror = () => { setTtsPlaying(false); audioRef.current = null; };
+      audio.onended = () => { URL.revokeObjectURL(url); setTtsPlaying(false); audioRef.current = null; };
+      audio.onerror = () => { URL.revokeObjectURL(url); setTtsPlaying(false); audioRef.current = null; };
       audio.play().catch(() => setTtsPlaying(false));
     };
 
-    // Cached — free replay
-    const cached = ttsCache.get(cacheKey);
-    if (cached) { playUrl(cached); return; }
+    // Check persistent IndexedDB cache — free replay even after app restart
+    getCachedAudio(cacheKey).then(cached => {
+      if (cached) { playBlob(cached); return; }
 
-    // Translate first if TWI, then TTS
-    maybeTranslate(message.text.slice(0, 500), lang)
-      .then(translated =>
-        fetch("/api/tts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: translated, lang }),
+      // Translate first if TWI, then TTS
+      maybeTranslate(message.text.slice(0, 500), lang)
+        .then(translated =>
+          fetch("/api/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: translated, lang }),
+          })
+        )
+        .then(res => res.ok ? res.blob() : Promise.reject())
+        .then(async blob => {
+          await setCachedAudio(cacheKey, blob); // persist to IndexedDB
+          playBlob(blob);
         })
-      )
-      .then(res => res.ok ? res.blob() : Promise.reject())
-      .then(blob => {
-        const url = URL.createObjectURL(blob);
-        ttsCache.set(cacheKey, url);
-        playUrl(url);
-      })
-      .catch(() => setTtsPlaying(false));
+        .catch(() => setTtsPlaying(false));
+    }).catch(() => setTtsPlaying(false));
   }
 
   if (!isAi) {
