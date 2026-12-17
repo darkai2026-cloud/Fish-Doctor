@@ -13,16 +13,21 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as DoctorRouteImport } from './routes/doctor'
+import { Route as FeedingCalculatorRouteImport } from './routes/feeding-calculator'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as MarketRouteImport } from './routes/market'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PondCalculatorRouteImport } from './routes/pond-calculator'
 import { Route as SellRouteImport } from './routes/sell'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as ApiAdminRouteImport } from './routes/api.admin'
+import { Route as ApiBroadcastRouteImport } from './routes/api.broadcast'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiConversationsRouteImport } from './routes/api.conversations'
+import { Route as ApiDebugRouteImport } from './routes/api.debug'
+import { Route as ApiDiagnosesRouteImport } from './routes/api.diagnoses'
 import { Route as ApiLocationRouteImport } from './routes/api.location'
 import { Route as ApiMarketRouteImport } from './routes/api.market'
 import { Route as ApiProductsRouteImport } from './routes/api.products'
@@ -51,6 +56,11 @@ const DoctorRoute = DoctorRouteImport.update({
   path: '/doctor',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FeedingCalculatorRoute = FeedingCalculatorRouteImport.update({
+  id: '/feeding-calculator',
+  path: '/feeding-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GuideRoute = GuideRouteImport.update({
   id: '/guide',
   path: '/guide',
@@ -64,6 +74,11 @@ const MarketRoute = MarketRouteImport.update({
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PondCalculatorRoute = PondCalculatorRouteImport.update({
+  id: '/pond-calculator',
+  path: '/pond-calculator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SellRoute = SellRouteImport.update({
@@ -91,6 +106,11 @@ const ApiAdminRoute = ApiAdminRouteImport.update({
   path: '/api/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBroadcastRoute = ApiBroadcastRouteImport.update({
+  id: '/api/broadcast',
+  path: '/api/broadcast',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
@@ -99,6 +119,16 @@ const ApiChatRoute = ApiChatRouteImport.update({
 const ApiConversationsRoute = ApiConversationsRouteImport.update({
   id: '/api/conversations',
   path: '/api/conversations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDebugRoute = ApiDebugRouteImport.update({
+  id: '/api/debug',
+  path: '/api/debug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDiagnosesRoute = ApiDiagnosesRouteImport.update({
+  id: '/api/diagnoses',
+  path: '/api/diagnoses',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLocationRoute = ApiLocationRouteImport.update({
@@ -142,16 +172,21 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/chat': typeof ChatRoute
   '/doctor': typeof DoctorRoute
+  '/feeding-calculator': typeof FeedingCalculatorRoute
   '/guide': typeof GuideRoute
   '/market': typeof MarketRoute
   '/onboarding': typeof OnboardingRoute
+  '/pond-calculator': typeof PondCalculatorRoute
   '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/signup': typeof SignupRoute
   '/api/admin': typeof ApiAdminRoute
+  '/api/broadcast': typeof ApiBroadcastRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/debug': typeof ApiDebugRoute
+  '/api/diagnoses': typeof ApiDiagnosesRoute
   '/api/location': typeof ApiLocationRoute
   '/api/market': typeof ApiMarketRoute
   '/api/products': typeof ApiProductsRoute
@@ -165,16 +200,21 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/chat': typeof ChatRoute
   '/doctor': typeof DoctorRoute
+  '/feeding-calculator': typeof FeedingCalculatorRoute
   '/guide': typeof GuideRoute
   '/market': typeof MarketRoute
   '/onboarding': typeof OnboardingRoute
+  '/pond-calculator': typeof PondCalculatorRoute
   '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/signup': typeof SignupRoute
   '/api/admin': typeof ApiAdminRoute
+  '/api/broadcast': typeof ApiBroadcastRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/debug': typeof ApiDebugRoute
+  '/api/diagnoses': typeof ApiDiagnosesRoute
   '/api/location': typeof ApiLocationRoute
   '/api/market': typeof ApiMarketRoute
   '/api/products': typeof ApiProductsRoute
@@ -189,16 +229,21 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/chat': typeof ChatRoute
   '/doctor': typeof DoctorRoute
+  '/feeding-calculator': typeof FeedingCalculatorRoute
   '/guide': typeof GuideRoute
   '/market': typeof MarketRoute
   '/onboarding': typeof OnboardingRoute
+  '/pond-calculator': typeof PondCalculatorRoute
   '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/signup': typeof SignupRoute
   '/api/admin': typeof ApiAdminRoute
+  '/api/broadcast': typeof ApiBroadcastRoute
   '/api/chat': typeof ApiChatRoute
   '/api/conversations': typeof ApiConversationsRoute
+  '/api/debug': typeof ApiDebugRoute
+  '/api/diagnoses': typeof ApiDiagnosesRoute
   '/api/location': typeof ApiLocationRoute
   '/api/market': typeof ApiMarketRoute
   '/api/products': typeof ApiProductsRoute
@@ -214,16 +259,21 @@ export interface FileRouteTypes {
     | '/admin'
     | '/chat'
     | '/doctor'
+    | '/feeding-calculator'
     | '/guide'
     | '/market'
     | '/onboarding'
+    | '/pond-calculator'
     | '/sell'
     | '/settings'
     | '/shop'
     | '/signup'
     | '/api/admin'
+    | '/api/broadcast'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/debug'
+    | '/api/diagnoses'
     | '/api/location'
     | '/api/market'
     | '/api/products'
@@ -237,16 +287,21 @@ export interface FileRouteTypes {
     | '/admin'
     | '/chat'
     | '/doctor'
+    | '/feeding-calculator'
     | '/guide'
     | '/market'
     | '/onboarding'
+    | '/pond-calculator'
     | '/sell'
     | '/settings'
     | '/shop'
     | '/signup'
     | '/api/admin'
+    | '/api/broadcast'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/debug'
+    | '/api/diagnoses'
     | '/api/location'
     | '/api/market'
     | '/api/products'
@@ -260,16 +315,21 @@ export interface FileRouteTypes {
     | '/admin'
     | '/chat'
     | '/doctor'
+    | '/feeding-calculator'
     | '/guide'
     | '/market'
     | '/onboarding'
+    | '/pond-calculator'
     | '/sell'
     | '/settings'
     | '/shop'
     | '/signup'
     | '/api/admin'
+    | '/api/broadcast'
     | '/api/chat'
     | '/api/conversations'
+    | '/api/debug'
+    | '/api/diagnoses'
     | '/api/location'
     | '/api/market'
     | '/api/products'
@@ -284,16 +344,21 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   ChatRoute: typeof ChatRoute
   DoctorRoute: typeof DoctorRoute
+  FeedingCalculatorRoute: typeof FeedingCalculatorRoute
   GuideRoute: typeof GuideRoute
   MarketRoute: typeof MarketRoute
   OnboardingRoute: typeof OnboardingRoute
+  PondCalculatorRoute: typeof PondCalculatorRoute
   SellRoute: typeof SellRoute
   SettingsRoute: typeof SettingsRoute
   ShopRoute: typeof ShopRoute
   SignupRoute: typeof SignupRoute
   ApiAdminRoute: typeof ApiAdminRoute
+  ApiBroadcastRoute: typeof ApiBroadcastRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiConversationsRoute: typeof ApiConversationsRoute
+  ApiDebugRoute: typeof ApiDebugRoute
+  ApiDiagnosesRoute: typeof ApiDiagnosesRoute
   ApiLocationRoute: typeof ApiLocationRoute
   ApiMarketRoute: typeof ApiMarketRoute
   ApiProductsRoute: typeof ApiProductsRoute
@@ -332,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DoctorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/feeding-calculator': {
+      id: '/feeding-calculator'
+      path: '/feeding-calculator'
+      fullPath: '/feeding-calculator'
+      preLoaderRoute: typeof FeedingCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/guide': {
       id: '/guide'
       path: '/guide'
@@ -351,6 +423,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pond-calculator': {
+      id: '/pond-calculator'
+      path: '/pond-calculator'
+      fullPath: '/pond-calculator'
+      preLoaderRoute: typeof PondCalculatorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sell': {
@@ -388,6 +467,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/broadcast': {
+      id: '/api/broadcast'
+      path: '/api/broadcast'
+      fullPath: '/api/broadcast'
+      preLoaderRoute: typeof ApiBroadcastRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/chat': {
       id: '/api/chat'
       path: '/api/chat'
@@ -400,6 +486,20 @@ declare module '@tanstack/react-router' {
       path: '/api/conversations'
       fullPath: '/api/conversations'
       preLoaderRoute: typeof ApiConversationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/debug': {
+      id: '/api/debug'
+      path: '/api/debug'
+      fullPath: '/api/debug'
+      preLoaderRoute: typeof ApiDebugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/diagnoses': {
+      id: '/api/diagnoses'
+      path: '/api/diagnoses'
+      fullPath: '/api/diagnoses'
+      preLoaderRoute: typeof ApiDiagnosesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/location': {
@@ -471,16 +571,21 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   ChatRoute: ChatRoute,
   DoctorRoute: DoctorRoute,
+  FeedingCalculatorRoute: FeedingCalculatorRoute,
   GuideRoute: GuideRoute,
   MarketRoute: MarketRoute,
   OnboardingRoute: OnboardingRoute,
+  PondCalculatorRoute: PondCalculatorRoute,
   SellRoute: SellRoute,
   SettingsRoute: SettingsRoute,
   ShopRoute: ShopRoute,
   SignupRoute: SignupRoute,
   ApiAdminRoute: ApiAdminRoute,
+  ApiBroadcastRoute: ApiBroadcastRoute,
   ApiChatRoute: ApiChatRoute,
   ApiConversationsRoute: ApiConversationsRoute,
+  ApiDebugRoute: ApiDebugRoute,
+  ApiDiagnosesRoute: ApiDiagnosesRoute,
   ApiLocationRoute: ApiLocationRoute,
   ApiMarketRoute: ApiMarketRoute,
   ApiProductsRoute: ApiProductsRoute,

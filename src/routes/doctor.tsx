@@ -4,6 +4,7 @@ import { ArrowLeft, Camera, CheckCircle2, ChevronRight, Clock, Play, Send, Steth
 import { toast } from "sonner";
 import { compressImage, extractVideoFrames } from "@/lib/media-utils";
 import { loadAuthUser, loadFarmProfile } from "@/lib/farm-profile";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import type { DiagnosisItem } from "@/routes/api.diagnoses";
 
 // ── Markdown renderer ────────────────────────────────────────────────────────
@@ -90,6 +91,7 @@ function DoctorPage() {
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const [pageLoading, setPageLoading] = useState(true);
   const [view, setView] = useState<View>("form");
   const [media, setMedia] = useState<MediaAttachment | null>(null);
   const [extracting, setExtracting] = useState(false);
@@ -106,6 +108,7 @@ function DoctorPage() {
 
   useEffect(() => {
     if (!user) void navigate({ to: "/signup", replace: true });
+    setPageLoading(false);
   }, [navigate, user]);
 
   const fetchHistory = useCallback(async () => {
@@ -236,6 +239,9 @@ function DoctorPage() {
       toast.success("Deleted.");
     } catch { toast.error("Could not delete."); }
   }
+
+  // ── Skeleton ─────────────────────────────────────────────────────────────────
+  if (pageLoading) return <PageSkeleton variant="doctor" />;
 
   // ── Detail view ──────────────────────────────────────────────────────────────
   if (view === "detail" && selected) {

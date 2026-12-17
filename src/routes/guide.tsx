@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, BookOpen, Search } from "lucide-react";
 import { loadAuthUser } from "@/lib/farm-profile";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 export const Route = createFileRoute("/guide")({
   head: () => ({
@@ -681,11 +682,13 @@ function GuidePage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<FishManual | null>(null);
+  const [pageLoading, setPageLoading] = useState(true);
 
   useEffect(() => {
     if (!loadAuthUser()) {
       void navigate({ to: "/signup", replace: true });
     }
+    setPageLoading(false);
   }, [navigate]);
 
   const q = query.trim().toLowerCase();
@@ -694,6 +697,8 @@ function GuidePage() {
         f => f.name.toLowerCase().includes(q) || f.scientific.toLowerCase().includes(q)
       )
     : FISH_MANUALS;
+
+  if (pageLoading) return <PageSkeleton variant="guide" />;
 
   if (selected) {
     return (

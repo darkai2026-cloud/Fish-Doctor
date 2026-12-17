@@ -14,6 +14,7 @@ import {
   type FarmProfile,
   type FishStockEntry,
 } from "@/lib/farm-profile";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -82,6 +83,7 @@ function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const [pageLoading, setPageLoading] = useState(true);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [existingProfile, setExistingProfile] = useState<FarmProfile | null>(null);
   const [farmName, setFarmName] = useState("");
@@ -112,6 +114,7 @@ function SettingsPage() {
     setUser(auth);
     const local = loadFarmProfile();
     if (local) applyProfile(local);
+    setPageLoading(false);
     fetch(`/api/profile?userId=${encodeURIComponent(auth.id)}`)
       .then(r => r.json() as Promise<{ profile?: FarmProfile | null }>)
       .then(data => { if (data.profile) { saveFarmProfile(data.profile); applyProfile(data.profile); } })
@@ -210,6 +213,8 @@ function SettingsPage() {
     clearSession();
     void navigate({ to: "/signup", replace: true });
   }
+
+  if (pageLoading) return <PageSkeleton variant="settings" />;
 
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">

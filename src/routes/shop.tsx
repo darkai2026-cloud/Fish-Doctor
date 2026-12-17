@@ -4,6 +4,7 @@ import { Home, MessageCircle, Search, Settings, ShoppingBag, Store } from "lucid
 import { loadAuthUser } from "@/lib/farm-profile";
 import type { ProductItem } from "@/routes/api.products";
 import { formatPrice } from "@/routes/sell";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 export const Route = createFileRoute("/shop")({
   head: () => ({
@@ -97,6 +98,7 @@ function ShopPage() {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [pageLoading, setPageLoading] = useState(true);
 
   useEffect(() => {
     if (!loadAuthUser()) {
@@ -107,7 +109,7 @@ function ShopPage() {
       .then(r => r.json() as Promise<{ products?: ProductItem[] }>)
       .then(data => setProducts(data.products ?? []))
       .catch(() => setProducts([]))
-      .finally(() => setLoading(false));
+      .finally(() => { setLoading(false); setPageLoading(false); });
   }, [navigate]);
 
   const q = query.trim().toLowerCase();
@@ -119,6 +121,8 @@ function ShopPage() {
           p.sellerName.toLowerCase().includes(q)
       )
     : products;
+
+  if (pageLoading) return <PageSkeleton variant="shop" />;
 
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">

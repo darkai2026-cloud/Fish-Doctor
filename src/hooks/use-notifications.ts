@@ -110,7 +110,28 @@ export async function requestNotificationPermission(): Promise<boolean> {
   if (Notification.permission === "granted") return true;
   if (Notification.permission === "denied") return false;
   const result = await Notification.requestPermission();
-  return result === "granted";
+  const granted = result === "granted";
+  if (granted) {
+    // Subscribe to push after permission is granted
+    // TODO: Replace the placeholder VAPID public key below with a real VAPID key pair.
+    // Generate one with: npx web-push generate-vapid-keys
+    // Then set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in your server environment.
+    const VAPID_PUBLIC_KEY = "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSLerQN7i3Yz5t6z2BHfgPL5oPSBHfhOGh7Q";
+    try {
+      if ("serviceWorker" in navigator) {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: VAPID_PUBLIC_KEY,
+        });
+        const endpoint = subscription.endpoint;
+        try { localStorage.setItem("push-subscription", endpoint); } catch {}
+      }
+    } catch {
+      // Push subscription failed (e.g. invalid VAPID key) — notifications still work via postMessage
+    }
+  }
+  return granted;
 }
 
 export interface WeatherInfo {

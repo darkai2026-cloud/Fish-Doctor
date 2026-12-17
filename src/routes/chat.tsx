@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, useCallback } from "react";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import {
   Send, Plus, Trash2,
   ChevronDown, X, AlertCircle, ArrowLeft,
@@ -159,6 +160,7 @@ function buildApiMessages(messages: ChatMessage[]) {
 
 // ── component ──────────────────────────────────────────────────────────────────
 function ChatPage() {
+  const [pageLoading, setPageLoading] = useState(true);
   const [conversations, setConversations] = useState<Conversation[]>(() => {
     const loaded = loadConversations();
     return loaded.length > 0 ? loaded : [newConvo()];
@@ -183,6 +185,7 @@ function ChatPage() {
 
   const active = conversations.find(c => c.id === activeId) ?? conversations[0]!;
 
+  useEffect(() => { setPageLoading(false); }, []);
   useEffect(() => { saveConversations(conversations); }, [conversations]);
 
   // Hydrate saved conversations from Render Postgres on mount
@@ -414,6 +417,7 @@ function ChatPage() {
   }
 
   // ── render ───────────────────────────────────────────────────────────────────
+  if (pageLoading) return <PageSkeleton variant="chat" />;
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">
       <div className="relative mx-auto flex min-h-dvh max-w-[420px] flex-col bg-linear-to-b from-surface to-background">

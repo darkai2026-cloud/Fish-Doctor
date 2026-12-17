@@ -4,6 +4,7 @@ import { ArrowLeft, Minus, RefreshCw, Search, TrendingDown, TrendingUp } from "l
 import { loadAuthUser, loadFarmProfile } from "@/lib/farm-profile";
 import type { LivePriceItem } from "@/routes/api.market";
 import { getMarketCache, fetchMarketPrices, isCacheStale } from "@/lib/market-cache";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 export const Route = createFileRoute("/market")({
   head: () => ({
@@ -23,6 +24,7 @@ function MarketPage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"all" | "fish" | "feed" | "equipment">("all");
   const [query, setQuery] = useState("");
+  const [pageLoading, setPageLoading] = useState(true);
 
   const loc = loadFarmProfile()?.locationLabel || "Ghana";
 
@@ -55,10 +57,11 @@ function MarketPage() {
     if (cached && cached.items.length > 0) {
       applyCache(cached);
       setLoading(false);
+      setPageLoading(false);
       // Refresh in background if stale
       if (isCacheStale()) void fetchPrices(true);
     } else {
-      void fetchPrices(false);
+      void fetchPrices(false).finally(() => setPageLoading(false));
     }
 
     // Auto-refresh every 20 minutes while page is open
@@ -72,6 +75,8 @@ function MarketPage() {
     if (q && !item.name.toLowerCase().includes(q) && !item.unit.toLowerCase().includes(q)) return false;
     return true;
   });
+
+  if (pageLoading) return <PageSkeleton variant="market" />;
 
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">

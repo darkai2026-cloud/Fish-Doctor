@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { compressImage } from "@/lib/media-utils";
 import { loadAuthUser, loadFarmProfile, type AuthUser } from "@/lib/farm-profile";
 import type { ProductItem } from "@/routes/api.products";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 export const Route = createFileRoute("/sell")({
   head: () => ({
@@ -60,6 +61,7 @@ function SellPage() {
   const [sellerName, setSellerName] = useState("Fish Keeper");
   const [listings, setListings] = useState<ProductItem[]>([]);
   const [loadingList, setLoadingList] = useState(true);
+  const [pageLoading, setPageLoading] = useState(true);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -89,7 +91,7 @@ function SellPage() {
     setUser(auth);
     const farm = loadFarmProfile();
     setSellerName(farm?.farmName?.trim() || auth.name || "Fish Keeper");
-    void fetchMyListings(auth.id);
+    void fetchMyListings(auth.id).finally(() => setPageLoading(false));
   }, [navigate, fetchMyListings]);
 
   async function handleImagePick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -163,6 +165,8 @@ function SellPage() {
       toast.success("Deleted.");
     } catch { toast.error("Could not delete."); }
   }
+
+  if (pageLoading) return <PageSkeleton variant="sell" />;
 
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">

@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Stethoscope, TrendingUp, BookOpen, Sun, Moon, CloudRain, Sunset, X, Calculator } from "lucide-react";
+import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Stethoscope, TrendingUp, BookOpen, Sun, Moon, CloudRain, Sunset, X, Calculator, Waves } from "lucide-react";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
 import { requestNotificationPermission, scheduleNotifications, loadInbox, markInboxRead, getUnreadCount, fetchAndMergeBroadcasts, type InboxItem } from "@/hooks/use-notifications";
@@ -12,10 +13,11 @@ export const Route = createFileRoute("/")({
 });
 const nav = [{ label: "Summary", Icon: Home, to: "/" }, { label: "AI Chat", Icon: MessageCircle, to: "/chat" }, { label: "Shop", Icon: ShoppingBag, to: "/shop" }, { label: "Sell", Icon: Store, to: "/sell" }, { label: "Settings", Icon: Settings, to: "/settings" }];
 const actions = [
-  { label: "Fish Health Check", desc: "Diagnose fish problems", Icon: Stethoscope, to: "/doctor" },
-  { label: "Market Price",      desc: "Live feed & fish prices", Icon: TrendingUp,  to: "/market" },
-  { label: "Feeding Calculator",desc: "Calculate daily feed",    Icon: Calculator,  to: "/feeding-calculator" },
-  { label: "Fish Guide",        desc: "Species & care guide",    Icon: BookOpen,    to: "/guide" },
+  { label: "Fish Health Check",  desc: "Diagnose fish problems",         Icon: Stethoscope, to: "/doctor" },
+  { label: "Market Price",       desc: "Live feed & fish prices",        Icon: TrendingUp,  to: "/market" },
+  { label: "Feeding Calculator", desc: "Calculate daily feed",           Icon: Calculator,  to: "/feeding-calculator" },
+  { label: "Fish Guide",         desc: "Species & care guide",           Icon: BookOpen,    to: "/guide" },
+  { label: "Pond Calculator",    desc: "Calculate pond size & capacity", Icon: Waves,       to: "/pond-calculator" },
 ];
 const periodTitles: Record<Period, string> = { morning: "Fresh Morning", afternoon: "Sunny Afternoon", sunset: "Golden Sunset", evening: "Peaceful Evening", night: "Quiet Night" };
 
@@ -144,7 +146,18 @@ function Index() {
           ? weatherScenes.cloudy
           : weatherScenes.sunny;
 
-  if (!authChecked) return null;
+  // Task 4: scroll position restoration
+  useEffect(() => {
+    const saved = sessionStorage.getItem("summary-scroll");
+    if (saved) {
+      window.scrollTo({ top: parseInt(saved, 10), behavior: "instant" });
+    }
+    return () => {
+      sessionStorage.setItem("summary-scroll", window.scrollY.toString());
+    };
+  }, []);
+
+  if (!authChecked) return <PageSkeleton variant="summary" />;
 
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">
@@ -175,7 +188,7 @@ function Index() {
               </button>
             </div>
           </header>
-          <p className="mt-6 text-center text-sm font-medium">Good {period === "sunset" ? "evening" : period} {period === "night" ? "??" : "??"}</p>
+          <p className="mt-6 text-center text-sm font-medium">Good {period === "sunset" ? "evening" : period}</p>
           <h1 className="mt-2 whitespace-nowrap text-center font-display text-[clamp(14px,4.6vw,19px)] font-bold leading-tight text-primary">Healthy fish, a thriving pond.</h1>
 
           <section aria-label="Pond weather" data-period={period} data-rainy={rainy} className={`pond-weather pond-weather--${period} ${rainy ? "pond-weather--rain" : ""} relative isolate mt-5 overflow-hidden rounded-3xl p-5 text-primary-foreground shadow-soft`}>
@@ -191,10 +204,10 @@ function Index() {
                     : forecast && forecast.current.temperature_2m <= 18
                       ? `Temperature is ${Math.round(forecast.current.temperature_2m)}°C — reduce feeding in cool water.`
                       : forecast
-                        ? `Weather looks good at ${Math.round(forecast.current.temperature_2m)}°C. Good time to check your fish.`
-                        : period === "night"
+                        ? period === "night"
                           ? "A calm night. Keep an eye on pond aeration."
-                          : "Weather data unavailable. Check your location settings."
+                          : "Good conditions. Check appetite and water clarity before feeding."
+                        : "Weather data unavailable. Check your location settings."
             }</p>
             
           </section>
