@@ -7,6 +7,7 @@ import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from
 import { requestNotificationPermission, scheduleNotifications, loadInbox, markInboxRead, getUnreadCount, fetchAndMergeBroadcasts, type InboxItem } from "@/hooks/use-notifications";
 import { useKokoroTts } from "@/hooks/use-kokoro-tts";
 import { getMarketCache, fetchMarketPrices, isCacheStale } from "@/lib/market-cache";
+import { getLang, setLang, maybeTranslate, type Lang } from "@/lib/language";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Fish Doctor" }, { name: "description", content: "Fish Doctor — AI fish care, local weather and feeding reminders." }, { property: "og:title", content: "Fish Doctor" }, { property: "og:description", content: "Fish Doctor — AI fish care and disease detection." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -43,6 +44,13 @@ function Index() {
   const [inbox, setInbox] = useState<InboxItem[]>([]);
   const [unread, setUnread] = useState(0);
   const { speak, stop: stopTts, state: ttsState, activeId: ttsId } = useKokoroTts();
+  const [lang, setLangState] = useState<Lang>(() => getLang());
+
+  function toggleLang(l: Lang) {
+    setLang(l);
+    setLangState(l);
+    stopTts();
+  }
   useEffect(() => {
     const user = loadAuthUser();
     if (!user) {
@@ -167,10 +175,10 @@ function Index() {
           <header className="flex items-center justify-between">
             <div className="flex items-center gap-3"><img src={farmProfile?.profileImage || "/logo.png"} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="truncate font-display text-[20px] font-bold tracking-tight text-primary">{farmProfile?.farmName || "Fish Doctor"}</span></div>
             <div className="flex items-center gap-2">
-              {/* Language toggle — UI only, no behaviour yet */}
+              {/* Language toggle */}
               <div className="flex items-center rounded-full border border-body/15 bg-card p-0.5 text-[11px] font-semibold">
-                <button className="rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground">EN</button>
-                <button className="rounded-full px-2.5 py-0.5 text-muted-foreground">TWI</button>
+                <button onClick={() => toggleLang("en")} className={`rounded-full px-2.5 py-0.5 transition-colors ${lang === "en" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>EN</button>
+                <button onClick={() => toggleLang("twi")} className={`rounded-full px-2.5 py-0.5 transition-colors ${lang === "twi" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>TWI</button>
               </div>
               <button aria-label="Customer service" className="grid size-9 place-items-center rounded-full bg-card/70"><Headset className="size-5" /></button>
               <button
@@ -229,7 +237,7 @@ function Index() {
           <h2 className="mt-5 font-display text-base font-bold text-primary">Quick Actions</h2>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {actions.map(({ label, desc, Icon, to }) => (
-              <Link key={label} to={to} className="flex flex-col gap-2 rounded-2xl border border-body/15 bg-[#fdfdf5] p-4 shadow-soft transition-transform active:scale-[0.97]">
+              <Link key={label} to={to} className="flex flex-col gap-2 rounded-2xl border border-body/15 bg-[#f5f5e8] p-4 shadow-soft transition-transform active:scale-[0.97]">
                 <Icon className="size-5 text-mind" />
                 <div>
                   <p className="text-sm font-semibold text-primary leading-tight">{label}</p>
@@ -276,7 +284,10 @@ function Index() {
                             </p>
                           </div>
                           <button
-                            onClick={() => speak(item.id, `${item.title}. ${item.body}`)}
+                            onClick={() => {
+                              const text = `${item.title}. ${item.body}`;
+                              void maybeTranslate(text, lang).then(t => speak(item.id, t));
+                            }}
                             aria-label={ttsId === item.id ? (ttsState === "loading" ? "Loading voice…" : "Stop") : "Read aloud"}
                             className="mt-0.5 shrink-0 grid size-8 place-items-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20 active:scale-95"
                           >

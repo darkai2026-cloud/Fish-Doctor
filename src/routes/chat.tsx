@@ -10,6 +10,7 @@ import {
 import { compressImage, extractVideoFrames } from "@/lib/media-utils";
 import { loadFarmProfile } from "@/lib/farm-profile";
 import { markChatActive } from "@/hooks/use-notifications";
+import { getLang, maybeTranslate } from "@/lib/language";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -47,8 +48,8 @@ interface Conversation {
   createdAt: Date;
 }
 
-// ── TTS audio cache — keyed by message id, stores object URLs so replays are free ──
-const ttsCache = new Map<number, string>();
+// ── TTS audio cache — keyed by `messageId::lang`, stores object URLs so replays are free ──
+const ttsCache = new Map<string, string>();
 
 // ── storage helpers ────────────────────────────────────────────────────────────
 function getStorageKey(): string {
@@ -802,7 +803,9 @@ function MessageBubble({ message }: { message: ChatMessage }) {
       setTtsPlaying(false);
       return;
     }
-    const text = message.text.slice(0, 500);
+
+    const lang = getLang();
+    const cacheKey = `${message.id}::${lang}`;
     setTtsPlaying(true);
 
     const playUrl = (url: string) => {
@@ -813,19 +816,23 @@ function MessageBubble({ message }: { message: ChatMessage }) {
       audio.play().catch(() => setTtsPlaying(false));
     };
 
-    // Use cached audio if already fetched — no API call
-    const cached = ttsCache.get(message.id);
+    // Cached — free replay
+    const cached = ttsCache.get(cacheKey);
     if (cached) { playUrl(cached); return; }
 
-    fetch("/api/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-    })
+    // Translate first if TWI, then TTS
+    maybeTranslate(message.text.slice(0, 500), lang)
+      .then(translated =>
+        fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: translated }),
+        })
+      )
       .then(res => res.ok ? res.blob() : Promise.reject())
       .then(blob => {
         const url = URL.createObjectURL(blob);
-        ttsCache.set(message.id, url); // cache for free replays
+        ttsCache.set(cacheKey, url);
         playUrl(url);
       })
       .catch(() => setTtsPlaying(false));
