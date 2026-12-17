@@ -1,12 +1,12 @@
 export const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
 
-// Vision-capable free model (supports images)
-export const VISION_MODEL = "nvidia/nemotron-3.5-super-vl:free";
-// Text fallback models
+// Vision-capable free models (supports images) — ordered best to worst
+export const VISION_MODEL = "google/gemma-4-31b-it:free";
+// Text fallback models (also used when stripping images)
 export const TEXT_MODELS = [
+  "google/gemma-4-31b-it:free",
+  "google/gemma-4-26b-a4b-it:free",
   "nvidia/nemotron-3.5-super-vl:free",
-  "nvidia/nemotron-3.5-lightning:free",
-  "liquid/lfm-3-1.7b:free",
 ];
 
 // Keep old exports so existing imports don't break
