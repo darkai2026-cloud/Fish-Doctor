@@ -33,8 +33,18 @@ export const Route = createFileRoute("/api/translate")({
           return Response.json({ error: "Translation unavailable", translated: text }, { status: 200 });
         }
 
-        const data = (await res.json()) as { out?: string; translation?: string };
-        const translated = data.out ?? data.translation ?? text;
+        const raw = await res.json() as unknown;
+        // Khaya returns a JSON array: ["translated text"]
+        let translated: string;
+        if (Array.isArray(raw) && typeof raw[0] === "string") {
+          translated = raw[0] as string;
+        } else if (raw && typeof (raw as Record<string, unknown>).out === "string") {
+          translated = (raw as Record<string, unknown>).out as string;
+        } else if (typeof raw === "string") {
+          translated = raw;
+        } else {
+          translated = text; // fallback to original
+        }
         return Response.json({ translated });
       },
     },
