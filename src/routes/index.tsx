@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Stethoscope, TrendingUp, BookOpen, Sun, Moon, CloudRain, Sunset, X, Calculator, Waves } from "lucide-react";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Stethoscope, TrendingUp, BookOpen, Sun, Moon, CloudRain, Sunset, X, Calculator, Waves, Play, Pause } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
 import { loadAuthUser, loadFarmProfile, saveFarmProfile, type FarmProfile } from "@/lib/farm-profile";
@@ -42,6 +42,41 @@ function Index() {
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inbox, setInbox] = useState<InboxItem[]>([]);
   const [unread, setUnread] = useState(0);
+  // TTS play state: id of the notification currently being spoken, or null
+  const [ttsId, setTtsId] = useState<string | null>(null);
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const stopTts = useCallback(() => {
+    if (ttsAudioRef.current) {
+      ttsAudioRef.current.pause();
+      ttsAudioRef.current.src = "";
+      ttsAudioRef.current = null;
+    }
+    setTtsId(null);
+  }, []);
+
+  const playTts = useCallback(async (item: InboxItem) => {
+    // If already playing this one, pause it
+    if (ttsId === item.id) { stopTts(); return; }
+    // Stop anything currently playing
+    stopTts();
+    setTtsId(item.id);
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: `${item.title}. ${item.body}` }),
+      });
+      if (!res.ok || !res.body) { setTtsId(null); return; }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      ttsAudioRef.current = audio;
+      audio.onended = () => { URL.revokeObjectURL(url); setTtsId(null); };
+      audio.onerror = () => { URL.revokeObjectURL(url); setTtsId(null); };
+      await audio.play();
+    } catch { setTtsId(null); }
+  }, [ttsId, stopTts]);
   useEffect(() => {
     const user = loadAuthUser();
     if (!user) {
@@ -243,14 +278,14 @@ function Index() {
 
         {/* Notification inbox panel */}
         {inboxOpen && (
-          <div className="fixed inset-0 z-50 flex flex-col bg-black/40" onClick={() => setInboxOpen(false)}>
+          <div className="fixed inset-0 z-50 flex flex-col bg-black/40" onClick={() => { setInboxOpen(false); stopTts(); }}>
             <div
               className="mt-auto w-full max-w-[420px] mx-auto max-h-[75dvh] flex flex-col rounded-t-3xl bg-background"
               onClick={e => e.stopPropagation()}
             >
               <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-body/10">
                 <h2 className="text-base font-bold text-primary">Notifications</h2>
-                <button type="button" onClick={() => setInboxOpen(false)} className="grid size-8 place-items-center rounded-full bg-card text-muted-foreground">
+                <button type="button" onClick={() => { setInboxOpen(false); stopTts(); }} className="grid size-8 place-items-center rounded-full bg-card text-muted-foreground">
                   <X className="size-4" />
                 </button>
               </div>
@@ -264,13 +299,27 @@ function Index() {
                   <ul className="divide-y divide-body/10 px-5">
                     {inbox.map(item => (
                       <li key={item.id} className="py-3">
-                        <p className="text-sm font-semibold text-primary">{item.title}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{item.body}</p>
-                        <p className="text-[10px] text-muted-foreground/60 mt-1">
-                          {new Date(item.ts).toLocaleDateString([], { month: "short", day: "numeric" })}
-                          {" — "}
-                          {new Date(item.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                        </p>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-primary">{item.title}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">{item.body}</p>
+                            <p className="text-[10px] text-muted-foreground/60 mt-1">
+                              {new Date(item.ts).toLocaleDateString([], { month: "short", day: "numeric" })}
+                              {" — "}
+                              {new Date(item.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => void playTts(item)}
+                            aria-label={ttsId === item.id ? "Pause" : "Read aloud"}
+                            className="mt-0.5 shrink-0 grid size-8 place-items-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20 active:scale-95"
+                          >
+                            {ttsId === item.id
+                              ? <Pause className="size-3.5" />
+                              : <Play className="size-3.5" />
+                            }
+                          </button>
+                        </div>
                       </li>
                     ))}
                   </ul>
