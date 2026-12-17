@@ -163,16 +163,14 @@ function Index() {
     <div className="min-h-dvh bg-background font-sans text-foreground">
       <div className="mx-auto min-h-dvh max-w-[420px] bg-linear-to-b from-surface to-background">
         <main className="px-4 pt-5 pb-[calc(90px+env(safe-area-inset-bottom))]">
-          {/* Language toggle — UI only, no behaviour yet */}
-          <div className="mb-4 flex justify-end">
-            <div className="flex items-center rounded-full border border-body/15 bg-card p-0.5 shadow-soft text-xs font-semibold">
-              <button className="rounded-full bg-primary px-3 py-1 text-primary-foreground transition-colors">EN</button>
-              <button className="rounded-full px-3 py-1 text-muted-foreground transition-colors">TWI</button>
-            </div>
-          </div>
           <header className="flex items-center justify-between">
             <div className="flex items-center gap-3"><img src={farmProfile?.profileImage || "/logo.png"} alt="Profile" width={40} height={40} className="size-10 rounded-full object-cover ring-2 ring-card" /><span className="truncate font-display text-[20px] font-bold tracking-tight text-primary">{farmProfile?.farmName || "Fish Doctor"}</span></div>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
+              {/* Language toggle — UI only, no behaviour yet */}
+              <div className="flex items-center rounded-full border border-body/15 bg-card p-0.5 text-[11px] font-semibold">
+                <button className="rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground">EN</button>
+                <button className="rounded-full px-2.5 py-0.5 text-muted-foreground">TWI</button>
+              </div>
               <button aria-label="Customer service" className="grid size-9 place-items-center rounded-full bg-card/70"><Headset className="size-5" /></button>
               <button
                 aria-label="Notifications"
