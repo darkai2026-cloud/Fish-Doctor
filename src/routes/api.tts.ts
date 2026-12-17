@@ -39,8 +39,9 @@ export const Route = createFileRoute("/api/tts")({
           },
           signal: AbortSignal.timeout(30000),
           body: JSON.stringify({
-            model: "fish-audio/s3-pro:free",
+            model: "hexgrad/kokoro-82m",
             input,
+            voice: "af_heart",
             response_format: "mp3",
             speed: 1,
           }),

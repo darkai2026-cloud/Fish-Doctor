@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Headset, MessageCircle, ShoppingBag, Store, Bell, Home, Settings, Stethoscope, TrendingUp, BookOpen, Sun, Moon, CloudRain, Sunset, X, Calculator, Waves, Play, Pause } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { forecastSchema, periodAt, rainWithinThreeHours, rainyCode, type Forecast, type Period } from "@/lib/fish-care";
@@ -42,40 +42,25 @@ function Index() {
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inbox, setInbox] = useState<InboxItem[]>([]);
   const [unread, setUnread] = useState(0);
-  // TTS play state: id of the notification currently being spoken, or null
+  // TTS play state using browser Web Speech API — no API key needed
   const [ttsId, setTtsId] = useState<string | null>(null);
-  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const stopTts = useCallback(() => {
-    if (ttsAudioRef.current) {
-      ttsAudioRef.current.pause();
-      ttsAudioRef.current.src = "";
-      ttsAudioRef.current = null;
-    }
+    window.speechSynthesis.cancel();
     setTtsId(null);
   }, []);
 
-  const playTts = useCallback(async (item: InboxItem) => {
-    // If already playing this one, pause it
+  const playTts = useCallback((item: InboxItem) => {
     if (ttsId === item.id) { stopTts(); return; }
-    // Stop anything currently playing
     stopTts();
     setTtsId(item.id);
-    try {
-      const res = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: `${item.title}. ${item.body}` }),
-      });
-      if (!res.ok || !res.body) { setTtsId(null); return; }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      ttsAudioRef.current = audio;
-      audio.onended = () => { URL.revokeObjectURL(url); setTtsId(null); };
-      audio.onerror = () => { URL.revokeObjectURL(url); setTtsId(null); };
-      await audio.play();
-    } catch { setTtsId(null); }
+    const utt = new SpeechSynthesisUtterance(`${item.title}. ${item.body}`);
+    utt.rate = 0.95;
+    utt.pitch = 1;
+    utt.lang = "en-US";
+    utt.onend = () => setTtsId(null);
+    utt.onerror = () => setTtsId(null);
+    window.speechSynthesis.speak(utt);
   }, [ttsId, stopTts]);
   useEffect(() => {
     const user = loadAuthUser();
@@ -310,8 +295,8 @@ function Index() {
                             </p>
                           </div>
                           <button
-                            onClick={() => void playTts(item)}
-                            aria-label={ttsId === item.id ? "Pause" : "Read aloud"}
+                            onClick={() => playTts(item)}
+                            aria-label={ttsId === item.id ? "Stop" : "Read aloud"}
                             className="mt-0.5 shrink-0 grid size-8 place-items-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20 active:scale-95"
                           >
                             {ttsId === item.id
