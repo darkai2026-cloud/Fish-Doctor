@@ -20,9 +20,5 @@ export default defineConfig({
         target: "node20",
       },
     },
-    externals: {
-      // kokoro-js is browser-only (WASM); never bundle it into the server
-      external: ["kokoro-js"],
-    },
   },
 });
