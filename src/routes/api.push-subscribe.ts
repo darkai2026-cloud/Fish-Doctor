@@ -6,24 +6,34 @@ export const Route = createFileRoute("/api/push-subscribe")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        let body: { userId?: string; endpoint?: string; p256dh?: string; auth?: string };
+        let body: { userId?: string; endpoint?: string; p256dh?: string; auth?: string; oldEndpoint?: string };
         try {
           body = (await request.json()) as typeof body;
         } catch {
           return Response.json({ error: "Invalid JSON" }, { status: 400 });
         }
-        const { userId, endpoint, p256dh, auth } = body;
+        const { userId, endpoint, p256dh, auth, oldEndpoint } = body;
         if (!userId || !endpoint || !p256dh || !auth) {
           return Response.json({ error: "userId, endpoint, p256dh and auth required" }, { status: 400 });
         }
         const db = await ensureDb().catch(() => null);
         if (!db) return Response.json({ ok: true }); // non-fatal if DB unavailable
         try {
+          let resolvedUserId = userId;
+          if (oldEndpoint) {
+            const prev = await db.query<{ user_id: string }>(
+              `DELETE FROM push_subscriptions WHERE endpoint = $1 RETURNING user_id`,
+              [oldEndpoint]
+            );
+            if (prev.rows[0]?.user_id) {
+              resolvedUserId = prev.rows[0].user_id;
+            }
+          }
           await db.query(
             `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth)
              VALUES ($1, $2, $3, $4, $5)
              ON CONFLICT (endpoint) DO UPDATE SET user_id = $2, p256dh = $4, auth = $5`,
-            [randomUUID(), userId, endpoint, p256dh, auth]
+            [randomUUID(), resolvedUserId, endpoint, p256dh, auth]
           );
         } catch (err) {
           console.error("Save push subscription error:", err);

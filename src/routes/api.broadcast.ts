@@ -115,19 +115,25 @@ export const Route = createFileRoute("/api/broadcast")({
             });
 
             const wp = await getWebPush();
-            await Promise.allSettled(
+            const results = await Promise.allSettled(
               subs.rows.map(sub =>
                 wp.sendNotification(
                   { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
                   payload,
                   { TTL: 86400 }
                 ).catch(err => {
-                  if ((err as { statusCode?: number }).statusCode === 410) {
+                  const status = (err as { statusCode?: number }).statusCode;
+                  if (status === 410 || status === 404) {
                     db.query(`DELETE FROM push_subscriptions WHERE endpoint = $1`, [sub.endpoint]).catch(() => {});
+                  } else {
+                    console.error("Web Push delivery failed:", status ?? err);
                   }
+                  throw err;
                 })
               )
             );
+            const sent = results.filter(r => r.status === "fulfilled").length;
+            return Response.json({ ok: true, id, sent, total: subs.rows.length });
           } catch (pushErr) {
             console.error("Web Push send error:", pushErr);
           }

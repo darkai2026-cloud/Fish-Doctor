@@ -35,7 +35,14 @@ self.addEventListener("fetch", e => {
 
 // Push notifications
 self.addEventListener("push", e => {
-  const data = e.data?.json() ?? {};
+  let data = {};
+  if (e.data) {
+    try {
+      data = e.data.json();
+    } catch {
+      data = { body: e.data.text() };
+    }
+  }
   const title = data.title || "Fish Doctor";
   const body  = data.body  || "Check on your fish today!";
   const icon  = data.icon  || "/icon-192.png";
@@ -50,6 +57,37 @@ self.addEventListener("push", e => {
       renotify: true,
       data: { url: data.url || "/" },
     })
+  );
+});
+
+const VAPID_PUBLIC_KEY = "BEfo9Lcy6JN_q71g7QNTXJDbwJa4_3K031hrNYPdPXwy7KRoK9IhZvrd_-w_7zkuNtvivTr0SCApebuKdSrhc38";
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = atob(base64);
+  return Uint8Array.from([...rawData].map(c => c.charCodeAt(0)));
+}
+
+self.addEventListener("pushsubscriptionchange", e => {
+  e.waitUntil(
+    self.registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: e.oldSubscription?.options?.applicationServerKey || urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+    }).then(sub => {
+      const json = sub.toJSON();
+      return fetch("/api/push-subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: "guest",
+          endpoint: sub.endpoint,
+          p256dh: json.keys?.p256dh,
+          auth: json.keys?.auth,
+          oldEndpoint: e.oldSubscription?.endpoint,
+        }),
+      });
+    }).catch(() => {})
   );
 });
 

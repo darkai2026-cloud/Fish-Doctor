@@ -13,6 +13,7 @@ import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { ensurePushSubscription } from "../hooks/use-notifications";
 
 function NotFoundComponent() {
   return (
@@ -127,9 +128,12 @@ function RootShell({ children }: { children: ReactNode }) {
                 setTimeout(function() {
                   if ('Notification' in window && Notification.permission === 'default') {
                     Notification.requestPermission().then(function(perm) {
-                      // Register periodic sync if granted and supported
-                      if (perm === 'granted' && 'periodicSync' in reg) {
-                        reg.periodicSync.register('fish-doctor-checkin', { minInterval: 24 * 60 * 60 * 1000 }).catch(function(){});
+                      if (perm === 'granted') {
+                        window.dispatchEvent(new Event('fd-notif-granted'));
+                        // Register periodic sync if granted and supported
+                        if ('periodicSync' in reg) {
+                          reg.periodicSync.register('fish-doctor-checkin', { minInterval: 24 * 60 * 60 * 1000 }).catch(function(){});
+                        }
                       }
                     });
                   } else if (Notification.permission === 'granted' && 'periodicSync' in reg) {
@@ -147,6 +151,13 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  useEffect(() => {
+    void ensurePushSubscription();
+    const onGranted = () => void ensurePushSubscription();
+    window.addEventListener("fd-notif-granted", onGranted);
+    return () => window.removeEventListener("fd-notif-granted", onGranted);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
