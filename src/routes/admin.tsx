@@ -258,7 +258,8 @@ function AdminPage() {
                     body: JSON.stringify({ title: notifTitle.trim(), message: notifMsg.trim(), url: "/" }),
                   });
                   if (!res.ok) { toast.error("Could not send notification."); return; }
-                  toast.success(`Notification sent to all ${users.length} users!`);
+                  const data = (await res.json()) as { sent?: number; total?: number };
+                  toast.success(`Notification sent! Push delivered to ${data.sent ?? 0}/${data.total ?? 0} subscribed devices.`);
                   setNotifTitle("");
                   setNotifMsg("");
                 } catch { toast.error("Failed to send."); }
